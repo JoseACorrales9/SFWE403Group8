@@ -1,29 +1,51 @@
-# Architecture and working decisions
+# Architecture and decisions — v0.2.0
 
-## Components
+## Runtime and persistence
 
-Browser HTML/CSS/JavaScript -> Spring MVC REST controllers -> admissions service -> JDBC -> H2 file database. Spring Security protects sessions, CSRF and authenticated API entry. This is one Java process, appropriate for an initial four-person course project.
+Browser HTML/CSS/JavaScript → Spring MVC → Java services → JDBC → H2 file database. One Java process serves the UI/API and maintains sessions. Local-only deployment is intentional. Application and reference uploads are database BLOBs; copying the stopped `data` folder backs up their contents along with account/application data.
 
-The relational model uses accounts, programs, applications, messages and invitations. Applications reference an account and a program; messages and invitations reference an application. Draft form fields are temporarily stored as a JSON string. Education, references, documents and configurable answers should become separate validated records as the implementation matures.
+Tables: accounts, programs, program_offerings, program_advisors, applications, education, applicant_references, documents, invitations, reference_letters, messages and application_reviewers. Personal/supplemental fields remain JSON in applications.details; repeating education/references and documents are relational. Generated IDs are requested explicitly from JDBC.
 
-## SXFT8-31: scope decision pending team/instructor review
+## Compatible upgrade
 
-Implement graduate admissions. The ConOps project overview and sections 9.1–9.6 describe that system; scholarship references occur in several requirement labels/text. The board also contains separate scholarship issues SXFT8-64 through SXFT8-67. Those issues are not implemented here and are not silently removed. Ask the instructor to confirm whether they are change requests or copied wording before closing SXFT8-31. No external UA systems are accessed.
+schema.sql first creates the original tables if absent, then applies repeatable additive changes. DataUpgrade adds missing program offerings and snapshots for old drafts. It does not discard old JSON. The original v0.1 schema is retained as a test fixture; UpgradeTests creates a file database from it, upgrades twice, verifies unchanged hashes/notes and opens the upgraded draft. This is a version-specific upgrade, not a general-purpose migration framework. Introduce a tracked migration tool before adding more releases/schema changes.
 
-## SXFT8-32: proposed normalized states
+## Scope and vocabulary
 
-Application status: IN_PROCESS -> SUBMITTED -> IN_REVIEW. Decision is a separate field: UNDECIDED, RECOMMEND, DENY, DEFER, INTENT_TO_MATRICULATE. These proposed values need team agreement. The current code creates IN_PROCESS/UNDECIDED drafts only. Submission, review and decision transitions are not implemented. Application edits are blocked if the decision is no longer UNDECIDED; the team must resolve how deferral affects continued editing before implementing decisions.
+The implementation follows the graduate-admissions ConOps/SRS sections 9.1–9.4. Scholarship wording and separate SXFT8-64–67 remain a team/instructor scope decision; they are not silently implemented or removed.
 
-## Authorization
+Implemented statuses: IN_PROCESS and SUBMITTED. IN_REVIEW is reserved for the later reviewer workflow. Decisions are separate; the initial value is UNDECIDED. All application mutations check for UNDECIDED. Later decisions/transitions and the editing treatment of deferrals require team agreement. Do not mark the state-normalization/scope-decision tasks approved merely because code exists.
 
-Accounts default to APPLICANT and pending approval. ADMIN can approve users, maintain programs and read/edit all drafts. APPLICANT can browse programs and read/edit its own drafts. Other role names are reserved; advisor program assignments and reviewer workflows are not implemented. API checks reload approval and role data from the database each time, so a revoked account loses API access even with an existing session. Self-demotion/self-disabling by the logged-in administrator is blocked.
+## Permissions
 
-Login is locked after five incorrect attempts. Admin can unlock. Recovery requires both original answers and locks recovery after five failures. The current synchronized counters assume a single running Java instance. Distributed deployment needs database-level concurrency protection. Password reset does not revoke all existing sessions yet; add session invalidation before multi-user deployment.
+| Actor | Account administration | Programs | Application records | Recommendation letters |
+|---|---|---|---|---|
+| Anonymous | Register/recover only | No access | No access | Invitation portal only after verifying its login/code |
+| APPLICANT | No administration | Browse | Create/read/edit own applications | Receipt status only; cannot read letters or invitation codes |
+| ADMIN | Approve, edit, roles, reset/unlock | Create/edit all; assign advisors | Read/edit all | Read submitted letters; one-time simulated-email preview |
+| ADVISOR | No account administration | Create (self-assigned), edit assigned programs | Read/edit assigned-program applications | Read letters/preview email for assigned programs |
+| REVIEWER | No account administration | Browse | Read only specifically assigned applications | Read letters only for assigned applications |
+| IT / REFERENCE account | No applicant-data access | Browse | No access | No access through normal account |
 
-## Invitation increment
+Actual reviewer assignment/UI and IT account-maintenance capabilities will be refined with later stories. All API decisions reload account approval and role. Revoked program access is checked against current assignments. Password/role/approval changes invalidate tracked local sessions. Counters/session tracking/mail preview are single-instance mechanisms; distributed deployment is outside this version.
 
-A 256-bit random credential is shown once, stored only as a SHA-256 hash with seven-day expiry and an unused flag. No external messages are sent. Recipient redemption, expiry enforcement at redemption, one-use consumption, recommender login and letter upload remain outstanding; token issuance alone does not complete SXFT8-41.
+## Application consistency
 
-## Database evolution
+- A program snapshot fixes its name, requirements, questions, fee, deadline and offered campus/term combinations when the application is created. Later program edits apply to future applications.
+- Saves/uploads/payments/invitations/submissions lock the application row and require its current version. Stale writes return 409. Versions increase on successful changes.
+- Repeating records retain their IDs, allowing transcripts and reference invitations to remain attached. Removing an education row also removes its transcript; the browser asks before removal. A reference with a received letter cannot be removed or have its email replaced.
+- Saving a draft allows missing fields. Submitting validates personal fields, education/transcripts, three distinct complete references, CV, statement, conditional supplemental/English fields, offered campus/term and simulated fee payment. Typed fields also receive date/email/range checks during save.
+- Submitted applications stay SUBMITTED on amendments; the original submitted_at is retained. Incomplete amendments roll back. Uploads can replace submitted required documents; deletion is draft-only.
+- The prototype uses a 0–4 GPA scale; future normalization for other scales should be agreed with the instructor.
 
-H2 avoids a separate local server. Schema creation uses CREATE TABLE IF NOT EXISTS, not a migration system. Add Flyway or Liquibase before changing existing tables. PostgreSQL can be adopted later with explicit migrations and compatibility tests; changing a connection string alone is not a verified migration.
+## Confidential invitations
+
+A random 256-bit authorization code and UUID login identify one invitation with a seven-day expiry. The database stores only its code hash. Applicant requests never return credentials. Local simulated-mail previews are stored temporarily in memory and are accessible once to an authorized administrator or assigned advisor. Restarting clears these previews; reissue to obtain a new credential.
+
+The portal stores the verified invitation ID in its session and rotates the session ID. Submission rechecks expiry/revocation/use/final decision, locks the application and invitation in a consistent order, stores one letter, and consumes the credential transactionally. Reference sessions cannot read applications/documents. Applicants cannot call the letters API or simulated-mail preview API. Only a receipt message/status is visible to them.
+
+## Files and operations
+
+Files are limited to 10 MB, accepted as PDF/DOC/DOCX only, with extension/basic-signature checks and DOCX archive expansion/entry limits. Database downloads always use Content-Disposition attachment. There is no antivirus scanning, content sanitization or full PDF/Word parse. Avoid real student information in this course demonstration.
+
+Real SMTP, payments, university integrations, production TLS/encryption, scalable session/rate-limit infrastructure, reviewer scoring, decisions and reports are not implemented here. Cross-browser and human acceptance checks remain in DEMO_CHECKLIST.md.

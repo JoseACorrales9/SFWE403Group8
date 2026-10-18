@@ -1,46 +1,34 @@
-# Sprint traceability — version 0.1
+# Sprint 2 implementation and Jira traceability — v0.2.0
 
-Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF and UA-GDAS ConOps/Requirements. Issue titles are visible; full Jira descriptions and acceptance criteria were not supplied. No Jira status has been changed. “Implemented” below means this increment contains code, not instructor acceptance.
+Grounding: supplied Sprint 1/2 screenshots, full SXFT8 board PDF and UA-GDAS ConOps/Requirements. Full individual Jira acceptance descriptions were not supplied; this is a mapping to visible story titles and the requirements, not an automatic Jira completion claim. No Jira status was changed.
 
-| Sprint | Jira | Implementation / evidence | Remaining work |
-|---|---|---|---|
-| 1 | SXFT8-31 | Scope conflict documented in ARCHITECTURE.md | Team/instructor decision |
-| 1 | SXFT8-32 | Separate status/decision columns and proposed vocabulary | Approve vocabulary; implement transitions |
-| 1 | SXFT8-33 | Spring MVC/service/JDBC/browser skeleton | Team review |
-| 1 | SXFT8-34 | Accounts/programs/applications/messages/invitations schema | Normalize education/references/documents; diagram/review |
-| 1 | SXFT8-35 | Maven verification, JUnit tests, GitHub Actions workflow | Run CI in the team repository; agree quality gate |
-| 1 | SXFT8-36 | Three explicitly emulated programs and bootstrap admin | Representative applicants, reviewers and lifecycle records |
-| 1 | SXFT8-37 | This issue-to-test mapping | Expand to every acceptance criterion |
-| 1 | SXFT8-10 | Pending registration and hashed secrets; registrationIsPendingAndHashesSecrets | Full Jira acceptance review |
-| 1 | SXFT8-11 | Login, approval and five-attempt lockout; fifthFailureLocksEvenCorrectPassword, realLoginAndApprovalWorkflow | Browser acceptance review |
-| 1 | SXFT8-24 | H2 account persistence and restricted API projection | Manual restart demonstration |
-| 2 | SXFT8-38 | Admin approval form and enforcement | Full approval acceptance review |
-| 2 | SXFT8-39 | Applicant ownership/admin restrictions; applicantCannotManageUsersOrPrograms, ownerIsolationAndDraftPersistence, disabledSessionCannotReadRecords | Advisor/program and reviewer assignments; all-role tests |
-| 2 | SXFT8-40 | Draft status, decision and invitation message display | Full lifecycle/status notifications |
-| 2 | SXFT8-41 | Random hashed expiring invitation issuance | Redemption, expiry/use enforcement, delivery and recommender workflow |
-| 2 | SXFT8-12 | Two-answer password recovery; recoveryNeedsBothAnswers | Revoke all sessions after reset; review recovery UX |
-| 2 | SXFT8-13 | Admin edits profile, roles, password and lockout | Full field validation and acceptance tests |
-| 2 | SXFT8-14 | Draft form for personal, education, statement and references | Structured repeating education/references, uploads, payment simulation, submission validation |
-| 2 | SXFT8-15 | Owner/admin draft editing, final-decision guard | Submitted-application editing and concurrency/version handling |
-| 2 | SXFT8-16 | Administrator program creation | Advisor permissions, multiple campuses/terms, acceptance tests |
-| 2 | SXFT8-17 | Administrator program editing | Advisor permissions, application requirement versioning |
-| 2 | SXFT8-19 | Catalog, requirements, deadline and fee | Multi-campus/term selection and browser acceptance |
-| 2 | SXFT8-25 | H2 application draft storage; ownerIsolationAndDraftPersistence | Structured full application and document persistence |
-| 2 | SXFT8-26 | Program persistence and seeded examples | Multi-campus/term relational model |
+| Sprint 2 issue | Implemented in v0.2 | Verification / remaining acceptance |
+|---|---|---|
+| SXFT8-38 Approve and enable pending accounts | Pending defaults, admin approval, lock/unlock and disabled-session checks | Existing login tests; manual demo |
+| SXFT8-39 Role-based access | Ownership, assigned-program advisors, assigned-application read-only reviewers, staff-only letters/previews, IT/reference denial | Cross-role/object tests; reviewer assignment UI belongs to later workflow |
+| SXFT8-40 Status and messages | Draft/submitted status, original submission date, applicant-visible event log, admin/advisor in-app messages and letter receipt | Submission/amendment and DOM integration checks; later review/decision lifecycle still pending |
+| SXFT8-41 Secure recommendation invitation | Saved references, random hashed seven-day code/login, staff-only one-time simulated-mail preview, reissue revocation, one-use portal | Expiry/replay/portal/confidentiality tests; real email delivery not configured |
+| SXFT8-12 Change password | Both security answers, five-attempt recovery lockout, all tracked sessions invalidated | Recovery and session invalidation tests |
+| SXFT8-13 Update user information | Admin profile/NetID/role/approval edits, password reset and unlock | Account/role tests and DOM approval; demo checklist |
+| SXFT8-14 Student Application GUI | Personal data, repeating education/references, conditional supplemental/English fields, documents, campus/term, fee simulation, checklist and submit | Full-submit and incomplete-submit tests; DOM workflow |
+| SXFT8-15 Modify application | Draft/submitted amendments before final decision, version conflicts, preserved submitted_at, complete-amendment validation | Stale-write/rollback/post-submit tests |
+| SXFT8-16 Create degree program | Admin/advisor create, automatic creator-advisor assignment, questions/fee/deadline/requirements and multiple offerings | Program/permission tests; team review of program-field acceptance |
+| SXFT8-17 Modify degree program | Admin or assigned advisor edit; existing applications keep snapshots | Assigned-program and snapshot tests |
+| SXFT8-19 View graduate degrees | Catalog, requirements, descriptions, contact, fees and offered campus/term selection | DOM catalog/create flow; human browser checks |
+| SXFT8-25 Store application | File-backed H2, education/reference relations, document BLOBs, versions, snapshots/receipts/timestamps | Persistence/upgrade tests; restart demo |
+| SXFT8-26 Store degree programs | Relational program/offerings/advisor tables; idempotent legacy offering backfill | Program and upgrade tests |
 
-## Requirements and automated checks
+The letter submission screen is included to make the invitation workflow demonstrable. This does not close the later reviewer-interface/scoring stories or claim their acceptance.
 
-- 9.1.1 / 9.2.1: registrationIsPendingAndHashesSecrets.
-- 9.1.2: fifthFailureLocksEvenCorrectPassword, successfulLoginClearsFailures, realLoginAndApprovalWorkflow.
-- 9.1.3: recoveryNeedsBothAnswers.
-- 9.7.6–9.7.8: anonymousAndCsrfRequestsDenied, applicantCannotManageUsersOrPrograms, disabledSessionCannotReadRecords.
-- 9.1.5–9.1.6 / 9.2.3: ownerIsolationAndDraftPersistence covers draft storage and object ownership only.
-- Recommendation invitation: ownerIsolationAndDraftPersistence checks token hashing and future expiry, not redemption.
+## Sprint 1 carry-forward
 
-## Next implementation order
+- SXFT8-10/11/24: existing account creation/login/storage retained and regression-tested.
+- SXFT8-33/34: Java architecture and relational model expanded.
+- SXFT8-35: Maven/JUnit/CI verification retained.
+- SXFT8-36: three emulated programs/bootstrap admin retained; tests create representative role/application data without adding fictional applicant records to the user's live database.
+- SXFT8-37: this mapping and TEST_RESULTS provide traceability/evidence.
+- SXFT8-31/32: scope/state design decisions are documented; instructor/team approval is still pending.
 
-1. Review scope/state decisions and run the local demo with the team.
-2. Complete normalized application fields, uploads and required-field validation.
-3. Add advisor/program assignments and tests for the full permission matrix.
-4. Complete secure invitation redemption and reference submission.
-5. Add submission/status transitions, expand integration tests, and collect Jira evidence.
+## Acceptance limits
+
+Real payment/email is explicitly simulated. Subsequent review, committee communications, scoring, decisions, matriculation and reports are later-sprint work. Do not label all lifecycle stories complete based on this build. Run DEMO_CHECKLIST and compare the actual issue acceptance criteria before closing individual issues.
