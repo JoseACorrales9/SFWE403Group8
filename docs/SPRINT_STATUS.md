@@ -1,0 +1,46 @@
+# Sprint traceability — version 0.1
+
+Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF and UA-GDAS ConOps/Requirements. Issue titles are visible; full Jira descriptions and acceptance criteria were not supplied. No Jira status has been changed. “Implemented” below means this increment contains code, not instructor acceptance.
+
+| Sprint | Jira | Implementation / evidence | Remaining work |
+|---|---|---|---|
+| 1 | SXFT8-31 | Scope conflict documented in ARCHITECTURE.md | Team/instructor decision |
+| 1 | SXFT8-32 | Separate status/decision columns and proposed vocabulary | Approve vocabulary; implement transitions |
+| 1 | SXFT8-33 | Spring MVC/service/JDBC/browser skeleton | Team review |
+| 1 | SXFT8-34 | Accounts/programs/applications/messages/invitations schema | Normalize education/references/documents; diagram/review |
+| 1 | SXFT8-35 | Maven verification, JUnit tests, GitHub Actions workflow | Run CI in the team repository; agree quality gate |
+| 1 | SXFT8-36 | Three explicitly emulated programs and bootstrap admin | Representative applicants, reviewers and lifecycle records |
+| 1 | SXFT8-37 | This issue-to-test mapping | Expand to every acceptance criterion |
+| 1 | SXFT8-10 | Pending registration and hashed secrets; registrationIsPendingAndHashesSecrets | Full Jira acceptance review |
+| 1 | SXFT8-11 | Login, approval and five-attempt lockout; fifthFailureLocksEvenCorrectPassword, realLoginAndApprovalWorkflow | Browser acceptance review |
+| 1 | SXFT8-24 | H2 account persistence and restricted API projection | Manual restart demonstration |
+| 2 | SXFT8-38 | Admin approval form and enforcement | Full approval acceptance review |
+| 2 | SXFT8-39 | Applicant ownership/admin restrictions; applicantCannotManageUsersOrPrograms, ownerIsolationAndDraftPersistence, disabledSessionCannotReadRecords | Advisor/program and reviewer assignments; all-role tests |
+| 2 | SXFT8-40 | Draft status, decision and invitation message display | Full lifecycle/status notifications |
+| 2 | SXFT8-41 | Random hashed expiring invitation issuance | Redemption, expiry/use enforcement, delivery and recommender workflow |
+| 2 | SXFT8-12 | Two-answer password recovery; recoveryNeedsBothAnswers | Revoke all sessions after reset; review recovery UX |
+| 2 | SXFT8-13 | Admin edits profile, roles, password and lockout | Full field validation and acceptance tests |
+| 2 | SXFT8-14 | Draft form for personal, education, statement and references | Structured repeating education/references, uploads, payment simulation, submission validation |
+| 2 | SXFT8-15 | Owner/admin draft editing, final-decision guard | Submitted-application editing and concurrency/version handling |
+| 2 | SXFT8-16 | Administrator program creation | Advisor permissions, multiple campuses/terms, acceptance tests |
+| 2 | SXFT8-17 | Administrator program editing | Advisor permissions, application requirement versioning |
+| 2 | SXFT8-19 | Catalog, requirements, deadline and fee | Multi-campus/term selection and browser acceptance |
+| 2 | SXFT8-25 | H2 application draft storage; ownerIsolationAndDraftPersistence | Structured full application and document persistence |
+| 2 | SXFT8-26 | Program persistence and seeded examples | Multi-campus/term relational model |
+
+## Requirements and automated checks
+
+- 9.1.1 / 9.2.1: registrationIsPendingAndHashesSecrets.
+- 9.1.2: fifthFailureLocksEvenCorrectPassword, successfulLoginClearsFailures, realLoginAndApprovalWorkflow.
+- 9.1.3: recoveryNeedsBothAnswers.
+- 9.7.6–9.7.8: anonymousAndCsrfRequestsDenied, applicantCannotManageUsersOrPrograms, disabledSessionCannotReadRecords.
+- 9.1.5–9.1.6 / 9.2.3: ownerIsolationAndDraftPersistence covers draft storage and object ownership only.
+- Recommendation invitation: ownerIsolationAndDraftPersistence checks token hashing and future expiry, not redemption.
+
+## Next implementation order
+
+1. Review scope/state decisions and run the local demo with the team.
+2. Complete normalized application fields, uploads and required-field validation.
+3. Add advisor/program assignments and tests for the full permission matrix.
+4. Complete secure invitation redemption and reference submission.
+5. Add submission/status transitions, expand integration tests, and collect Jira evidence.

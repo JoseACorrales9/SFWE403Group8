@@ -1,0 +1,95 @@
+# UA-GDAS — Java starter, version 0.1
+
+A local SFWE 403 graduate admissions application. This is the first implementation increment for the actual Sprint 1 and Sprint 2 issue lists, not a claim that all those issues are Done. See docs/SPRINT_STATUS.md.
+
+## What you need
+
+- A Java JDK 17 or newer (17 or 21 recommended for the project).
+- Apache Maven 3.6.3 or newer on PATH.
+- Your code editor and a browser. No Node.js or separate database server required.
+- Internet access for Maven's first dependency download.
+
+Official installers: https://adoptium.net/temurin/releases/ and https://maven.apache.org/install.html
+
+Open the extracted `ua-gdas` folder, the one containing `pom.xml`, in your editor. If it offers to import a Maven project, accept. Do not open index.html as a file or use Live Server: Spring Boot serves the browser files and API together.
+
+## Windows PowerShell
+
+Verify installation in a NEW terminal after installing Java/Maven:
+
+```powershell
+java -version
+javac -version
+mvn -version
+```
+
+From the extracted project directory:
+
+```powershell
+$env:GDAS_ADMIN_PASSWORD = Read-Host 'Choose the initial admin password (12+ characters)'
+mvn clean verify
+mvn spring-boot:run
+```
+
+The environment variable stays in this terminal session only. Keep the same terminal for these commands. If `mvn` is not recognized, add the Maven `bin` directory to your PATH and reopen the terminal. `JAVA_HOME` should point at the JDK directory, not its bin directory. The password must contain at least 12 characters and at most 72 UTF-8 bytes.
+
+## macOS / Linux
+
+```bash
+java -version
+javac -version
+mvn -version
+read -s -p 'Initial admin password (12+ characters): ' GDAS_ADMIN_PASSWORD
+export GDAS_ADMIN_PASSWORD
+mvn clean verify
+mvn spring-boot:run
+```
+
+The `read -s -p` example is for bash. In zsh use `read -s 'GDAS_ADMIN_PASSWORD?Initial admin password: '` followed by `export GDAS_ADMIN_PASSWORD`.
+
+## Open the application
+
+Visit http://localhost:8080 after the log reports the application started.
+
+- Initial username: `admin`
+- Initial password: the value you entered above
+- The bootstrap password is used only when the database has no accounts. Changing the environment variable later does not reset an existing admin password.
+- Keep the terminal running. Stop with Ctrl+C.
+- You may also build with `mvn clean package` and run `java -jar target/ua-gdas-0.1.0.jar`.
+
+## First demonstration
+
+1. Sign in as admin. Explore the three emulated graduate programs.
+2. Sign out and create a student account. Enter two distinct security questions and remember the answers.
+3. Try to sign in before approval: access is denied.
+4. Sign in as admin, open Users, select Manage user, set Account approved to true, and save.
+5. Sign in as the student. Start an application from Programs, then Edit draft, enter information, and Save draft.
+6. Restart the application and sign in again: the draft remains.
+7. Generate a recommendation invitation with a fictional email. Delivery is explicitly simulated; no email is sent and the referee redemption screen is not built yet.
+8. Test lockout using five incorrect login attempts. Admin can reset the lockout under Manage user.
+
+## Source layout
+
+- `src/main/java/edu/arizona/gdas/`: Java application, security, business logic and API.
+- `src/main/resources/static/`: browser HTML, CSS and JavaScript.
+- `src/main/resources/schema.sql`: relational table definitions.
+- `src/main/resources/application.properties`: local database/server configuration.
+- `src/test/java/edu/arizona/gdas/`: automated security and workflow tests.
+- `.github/workflows/build.yml`: Maven verification on GitHub pushes and PRs.
+- `docs/`: architecture, issue mapping, decisions and outstanding work.
+
+The browser sends requests to Java endpoints under `/api`. Java checks account permissions and reads/writes H2 via JDBC. Spring Security provides sessions and CSRF checks. Passwords and security answers are BCrypt hashes. Invitation tokens are random and only their SHA-256 hashes are stored.
+
+## Data and configuration
+
+The H2 database is created under `data/` relative to the directory where you start Java. Always start in the project root. Stop Java before copying `data/` for a local backup. Do not commit data, passwords or real applicant information. The server binds to 127.0.0.1 and is intended for local course demonstrations. It is not a production deployment or a FERPA certification.
+
+Optional `GDAS_DB_PASSWORD` sets the database credential. Keep the same value on later runs. H2 file encryption and HTTPS are not configured. Do not expose this server publicly.
+
+The bootstrap administrator uses random recovery answers, so it cannot use the public question-based recovery flow. A second administrator can reset its password. For a throwaway local demo, deliberately removing the stopped application's `data/` directory resets ALL data; do not do so if you need the records.
+
+## Testing
+
+Set `GDAS_ADMIN_PASSWORD` before running tests (the tests use a separate in-memory database). `mvn clean verify` runs the tests and packages the application. Reports are in `target/surefire-reports`. GitHub Actions sets a fictional test-only bootstrap password; it is not a deployed account password.
+
+See docs/SPRINT_STATUS.md for remaining acceptance work. In particular, successful draft saving does not mean a complete application can be submitted.
