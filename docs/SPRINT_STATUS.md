@@ -21,7 +21,7 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 2 | SXFT8-12 | Two-answer password recovery; recoveryNeedsBothAnswers | Revoke all sessions after reset; review recovery UX |
 | 2 | SXFT8-13 | Admin edits profile, roles, password and lockout | Full field validation and acceptance tests |
 | 2 | SXFT8-14 | Draft form for personal, education, statement and references | Structured repeating education/references, uploads, payment simulation, submission validation |
-| 2 | SXFT8-15 | Owner/admin draft editing, final-decision guard | Submitted-application editing and concurrency/version handling |
+| 2 | SXFT8-15 | Owner/admin editing for draft and submitted applications before a final decision; final-decision UI/API guard; dedicated acceptance test | Concurrency/version handling if the team wants multi-user simultaneous editing |
 | 2 | SXFT8-16 | Administrator program creation | Advisor permissions, multiple campuses/terms, acceptance tests |
 | 2 | SXFT8-17 | Administrator program editing | Advisor permissions, application requirement versioning |
 | 2 | SXFT8-19 | Catalog, requirements, deadline and fee | Multi-campus/term selection and browser acceptance |
