@@ -1,3 +1,13 @@
+# GDAS-026 verification (2026-10-28)
+
+- Windows PowerShell, JDK 24 with Java 17 release target, Maven 3.9.11.
+- `mvn verify`: passed; 34 tests, 0 failures, 0 errors, 0 skipped; executable JAR packaged.
+- Seven new ApplicantDashboardTests verify the four acceptance criteria, canonical status refresh, information request lifecycle, ownership/assignment enforcement, deadline boundaries, privacy across applicant read routes, invalid inputs and CSRF. Existing approval/RBAC tests pass.
+- `node --test src/test/js/dashboard.test.cjs`: 5 passed; student/legacy landing page, empty and final states, deadline rendering, message ordering/escaping, staff request creation/resolution.
+- JavaScript syntax and `git diff --check`: passed.
+- UI tests use a simulated DOM. Full browser rendering and end-to-end browser interaction were not manually verified.
+- The existing GDAS-013 status vocabulary is preserved; stakeholder-confirmation notes and information-request assumptions are in APPLICANT_DASHBOARD.md.
+
 # GDAS-013 verification (2026-10-28)
 
 - Windows PowerShell, JDK 24 with Java 17 release target, Maven 3.9.11.

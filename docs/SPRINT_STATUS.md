@@ -16,7 +16,7 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 1 | SXFT8-24 | H2 account persistence and restricted API projection | Manual restart demonstration |
 | 2 | SXFT8-38 / GDAS-009 | Admin Approve/Reject actions, pending/rejected access enforcement, persistent decision history, and login after approval; acceptance tests listed below | Browser acceptance review |
 | 2 | SXFT8-39 / GDAS-013 | Backend role/record restrictions, assignments, review/status/decision controls, support and reference workflows; RoleAccessTests | Stakeholder confirmation of proposed rules in RBAC.md; browser acceptance |
-| 2 | SXFT8-40 | Draft status, decision and invitation message display | Full lifecycle/status notifications |
+| 2 | SXFT8-40 / GDAS-026 | Owner-only dashboard, canonical state labels, deadlines, information requests and timestamped messages; ApplicantDashboardTests and dashboard.test.cjs | Browser acceptance; confirm GDAS-002 vocabulary with stakeholders |
 | 2 | SXFT8-41 | Hashed invitation issuance plus account-bound, expiring, single-use text letter submission | Email delivery/verification, attachments, invitation-only sign-in, full acceptance review |
 | 2 | SXFT8-12 | Two-answer password recovery; recoveryNeedsBothAnswers | Revoke all sessions after reset; review recovery UX |
 | 2 | SXFT8-13 | Admin edits profile, roles, password and lockout | Full field validation and acceptance tests |
@@ -29,6 +29,13 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 2 | SXFT8-26 | Program persistence and seeded examples | Multi-campus/term relational model |
 
 ## Requirements and automated checks
+
+GDAS-026 acceptance mapping (details in APPLICANT_DASHBOARD.md):
+
+- Applicant applications only: `dashboardContainsOnlyTheCurrentApplicantsApplicationsAndExplicitFields`, `recordAuthorizationAppliesToReadsRequestCreationAndResolution`.
+- Canonical current state: `statusAndDecisionLabelsFollowCanonicalWritesAndRefreshImmediately`.
+- Outstanding actions/deadlines: `outstandingRequestsShowDeadlinesAndResolutionRemainsInHistory` plus UI behavior tests.
+- No internal reviewer comments: `internalReviewerCommentsAndLettersAreAbsentFromEveryApplicantReadPath` verifies all applicant application read routes and denial of private endpoints.
 
 GDAS-013 uses the Release Plan responsibilities supplied with the request. RoleAccessTests covers student ownership, assigned advisor access, assigned reviewer comments/recommendations/progress, reference-only letter submission, Graduate College administration and restricted IT support. It also tests backend denials independently of UI controls. Detailed rules and stakeholder assumptions are in RBAC.md.
 

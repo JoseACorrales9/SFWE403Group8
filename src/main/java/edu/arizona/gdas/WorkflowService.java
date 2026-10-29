@@ -43,16 +43,16 @@ public class WorkflowService {
  @Transactional public void status(Map<String,Object> actor,long id,Map<String,String> input){
   access.requireRole(actor,"ADMIN");access.application(id,actor);undecided(id);
   String status=required(input,"status",30);
-  if(!List.of("IN_PROCESS","SUBMITTED","IN_REVIEW").contains(status))throw bad("Invalid application status.");
+  if(!ApplicationTerminology.STATES.containsKey(status))throw bad("Invalid application status.");
   db.update("UPDATE applications SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,id);
-  db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Application status updated to "+status+" by "+actor.get("username")+".");
+  db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Application status updated to "+ApplicationTerminology.stateLabel(status)+" by "+actor.get("username")+".");
  }
  @Transactional public void decision(Map<String,Object> actor,long id,Map<String,String> input){
   access.requireRole(actor,"ADMIN");access.application(id,actor);undecided(id);
   String decision=required(input,"decision",30);
-  if(!List.of("ADMIT","DENY","DEFER").contains(decision))throw bad("Invalid final admission decision.");
+  if(!ApplicationTerminology.DECISIONS.containsKey(decision)||"UNDECIDED".equals(decision))throw bad("Invalid final admission decision.");
   db.update("UPDATE applications SET decision=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",decision,id);
-  db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Final admission decision: "+decision+". Recorded by "+actor.get("username")+".");
+  db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Final admission decision: "+ApplicationTerminology.decisionLabel(decision)+". Recorded by "+actor.get("username")+".");
  }
  public List<Map<String,Object>> reports(Map<String,Object> actor){
   access.requireRole(actor,"ADMIN");

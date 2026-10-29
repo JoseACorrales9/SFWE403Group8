@@ -51,3 +51,7 @@ The new assignment, review and recommendation tables are created on startup with
 ## Verification
 
 `RoleAccessTests` exercises positive and negative HTTP paths for each role, record isolation, forged session roles, legacy APPLICANT support, assignment revocation in an existing login session, final-decision restrictions, profile escalation attempts, restricted IT projections, reference token ownership/expiry/reuse, pending accounts, anonymous requests and CSRF. The existing `AdmissionsTests` remain regression coverage for GDAS-009 and authentication.
+
+## GDAS-026 dashboard extension
+
+STUDENT/APPLICANT accounts have an owner-only dashboard. Existing application read permissions also govern status summaries, information requests and messages. ADMIN and assigned ADVISOR accounts can create and resolve applicant-facing requests; reviewers and applicants can only read them. Internal review/letter restrictions remain unchanged. See APPLICANT_DASHBOARD.md.

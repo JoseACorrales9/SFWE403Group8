@@ -26,6 +26,8 @@ A 256-bit random credential is shown once, stored only as a SHA-256 hash with se
 
 ## Database evolution
 
+GDAS-026 adds application_requests for dated applicant-facing information requests and their staff resolution history. ApplicantDashboardService uses explicit projections for the owner-only dashboard and authorized status summaries. It does not query internal application_reviews or recommendation_letters. ApplicationTerminology supplies the existing canonical state/decision codes and labels for validation and display; see APPLICANT_DASHBOARD.md.
+
 GDAS-013 adds program_advisors, application_reviewers, application_reviews and recommendation_letters using CREATE TABLE IF NOT EXISTS. Registration explicitly supplies STUDENT so existing databases need no default-column migration. Existing APPLICANT accounts remain supported.
 
 GDAS-009 adds the `account_reviews` table without altering existing account records. Each review references the target and administrator accounts and stores APPROVE or REJECT with a database timestamp. The API derives APPROVED from the existing access flag, REJECTED from the latest rejection when access is disabled, and PENDING otherwise. No historical decisions are invented for existing accounts. Review operations lock the target account and save its access flag and audit entry in one transaction; the existing profile-edit route uses the same review logic. History has an administrator-only read endpoint and no update/delete endpoint.

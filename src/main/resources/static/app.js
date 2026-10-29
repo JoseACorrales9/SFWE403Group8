@@ -10,13 +10,13 @@ function select(name,label,options,value){return `<label>${esc(label)}<select na
 function area(name,label,value=''){return `<label>${esc(label)}<textarea name="${name}" maxlength="4000">${esc(value)}</textarea></label>`;}
 function form(html,submit,action,where=view){const f=document.createElement('form');f.innerHTML=html;const b=document.createElement('button');b.textContent=submit;f.append(b);f.onsubmit=async e=>{e.preventDefault();b.disabled=true;try{await action(Object.fromEntries(new FormData(f)));}catch(e){say(e.message);}finally{b.disabled=false;}};where.append(f);return f;}
 function heading(title,subtitle){view.innerHTML=`<h1>${esc(title)}</h1><p class="muted">${esc(subtitle)}</p>`;}
-function navigation(){nav.replaceChildren();if(!me){button('Sign in',login,nav);button('Create account',register,nav,true);return;}if(['ADMIN','STUDENT','APPLICANT','ADVISOR','REVIEWER'].includes(me.role)){button('Programs',catalog,nav,true);button('Applications',applications,nav,true);}if(me.role==='REFERENCE')button('Submit letter',referenceLetter,nav,true);if(['ADMIN','IT'].includes(me.role))button('Account support',support,nav,true);if(me.role==='ADMIN'){button('Assignments',assignments,nav,true);button('Reports',reports,nav,true);}if(['STUDENT','APPLICANT'].includes(me.role))button('My account',myAccount,nav,true);button('Change password',recover,nav,true);if(me.role==='ADMIN')button('Users',users,nav,true);button('Sign out',async()=>{await api('/logout','POST');me=null;await token();navigation();login();},nav);}
+function navigation(){nav.replaceChildren();if(!me){button('Sign in',login,nav);button('Create account',register,nav,true);return;}if(['ADMIN','STUDENT','APPLICANT','ADVISOR','REVIEWER'].includes(me.role)){button('Programs',catalog,nav,true);button(['STUDENT','APPLICANT'].includes(me.role)?'Dashboard':'Applications',applications,nav,true);}if(me.role==='REFERENCE')button('Submit letter',referenceLetter,nav,true);if(['ADMIN','IT'].includes(me.role))button('Account support',support,nav,true);if(me.role==='ADMIN'){button('Assignments',assignments,nav,true);button('Reports',reports,nav,true);}if(['STUDENT','APPLICANT'].includes(me.role))button('My account',myAccount,nav,true);button('Change password',recover,nav,true);if(me.role==='ADMIN')button('Users',users,nav,true);button('Sign out',async()=>{await api('/logout','POST');me=null;await token();navigation();login();},nav);}
 function login(){heading('Your next chapter starts here.','Sign in to browse graduate programs and manage your application. New accounts need administrator approval.');form(field('username','Username','','text',true)+field('password','Password','','password',true),'Sign in',async d=>{await token();const r=await fetch('/login',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',[csrf.header]:csrf.token},body:new URLSearchParams(d)});if(!r.ok)throw Error('Unable to sign in. Check your credentials, approval, or account lockout.');await token();me=await api('/api/me');say('');navigation();await home();});button('Create account',register);button('Recover / change password',recover,view,true);}
 function register(){heading('Create your account','Use fictional data for this course prototype. Passwords must have at least 12 characters.');form('<div class="fields">'+[['username','Username'],['password','Password','password'],['first_name','First name'],['last_name','Last name'],['email','Email','email'],['phone','Phone'],['net_id','NetID (if applicable)'],['question1','Security question 1'],['answer1','Answer 1','password'],['question2','Security question 2'],['answer2','Answer 2','password']].map(([n,l,t])=>field(n,l,'',t||'text',n!=='net_id')).join('')+'</div>','Request account',async d=>{await api('/api/register','POST',d);login();say('Account created. Ask the administrator to approve it before signing in.');});}
 function recover(){heading('Change password','Enter the answers to the two security questions you chose during registration. Five failed recovery attempts require an administrator unlock.');form(field('username','Username',me?.username||'','text',true)+field('answer1',me?.question1||'Answer to security question 1','','password',true)+field('answer2',me?.question2||'Answer to security question 2','','password',true)+field('password','New password (12+ characters)','','password',true),'Change password',async d=>{await api('/api/recover','POST',d);say('Password changed.');});}
 async function catalog(){programs=await api('/api/programs');heading('Find your graduate program','Explore emulated programs, requirements, terms and application deadlines.');if(me.role==='ADMIN')button('Add program',()=>editProgram({}));const grid=document.createElement('div');grid.className='grid';view.append(grid);for(const p of programs){const c=document.createElement('article');c.className='card';c.innerHTML=`<span class="tag">${esc(p.level)}</span><span class="tag">${esc(p.campus)}</span><h2>${esc(p.name)}</h2><p>${esc(p.description)}</p><p><strong>${esc(p.college)}</strong> · ${esc(p.term)}</p><p>${esc(p.requirements)}</p><p>Deadline: ${esc(p.deadline)} · Fee: $${esc(p.fee)}</p><p>${esc(p.questions)}</p><p>${esc(p.contact)}</p>`;grid.append(c);if(['STUDENT','APPLICANT'].includes(me.role))button('Start application',async()=>{await api('/api/applications','POST',{program_id:String(p.id)});await applications();say('Application created. Select Edit draft to enter your information.');},c);if(['ADMIN','ADVISOR'].includes(me.role))button('Edit program',()=>editProgram(p),c,true);}}
 function editProgram(p){heading(p.id?'Edit program':'Add program','Manage programs within your assigned permissions.');form('<div class="fields">'+field('id','Program ID (blank for new)',p.id||'')+field('name','Program name',p.name,'text',true)+select('level','Degree level',['Masters','Doctorate'],p.level)+field('college','College',p.college,'text',true)+select('campus','Campus',['Main','Online','Distance'],p.campus)+field('term','Term',p.term,'text',true)+field('deadline','Deadline',p.deadline,'date',true)+field('fee','Fee',p.fee??0,'number',true)+field('contact','Contact',p.contact,'text',true)+'</div>'+area('description','Description',p.description)+area('requirements','Requirements',p.requirements)+area('questions','Supplemental questions',p.questions),'Save program',async d=>{await api('/api/programs','POST',d);await catalog();say('Program saved.');});}
-async function applications(){programs=await api('/api/programs');const list=await api('/api/applications');heading('Applications',me.role==='ADMIN'?'Administrator view of application records.':'Applications available to your role and assignments.');if(!list.length)view.insertAdjacentHTML('beforeend','<p>No applications are available to your account.</p>');for(const a of list){const c=document.createElement('article');c.className='card';c.innerHTML=`<span class="tag">${esc(a.status)}</span><h2>${esc(programs.find(p=>p.id===a.program_id)?.name||'Program')} · #${a.id}</h2><p>Decision: ${esc(a.decision)} · Last saved: ${esc(a.updated_at)}</p>`;view.append(c);if(['ADMIN','STUDENT','APPLICANT'].includes(me.role))button('Edit draft',()=>editApplication(a),c);else button('View application',()=>viewApplication(a.id),c);button('Status messages',async()=>{const messages=await api(`/api/applications/${a.id}/messages`);say(messages.length?messages.map(m=>m.body).join('\n'):'No messages for this application.');},c,true);if(['ADMIN','STUDENT','APPLICANT'].includes(me.role))button('Request recommendation',()=>invitation(a),c,true);if(['ADMIN','ADVISOR','REVIEWER'].includes(me.role)){button('Recommendation letters',()=>letters(a.id),c,true);button('Review progress',()=>reviews(a.id),c,true);}if(me.role==='REVIEWER')button('Submit review',()=>editReview(a.id),c);if(['ADMIN','ADVISOR'].includes(me.role))button('Communicate status',()=>communicate(a.id),c,true);if(me.role==='ADMIN')button('Status / final decision',()=>decisionForm(a.id),c,true);}}
+async function applications(){if(['STUDENT','APPLICANT'].includes(me.role))return applicantDashboard();programs=await api('/api/programs');const list=await api('/api/applications');heading('Applications',me.role==='ADMIN'?'Administrator view of application records.':'Applications available to your role and assignments.');if(!list.length)view.insertAdjacentHTML('beforeend','<p>No applications are available to your account.</p>');for(const a of list){const c=document.createElement('article');c.className='card';c.innerHTML=`<span class="tag">${esc(a.status)}</span><h2>${esc(programs.find(p=>p.id===a.program_id)?.name||'Program')} · #${a.id}</h2><p>Decision: ${esc(a.decision)} · Last saved: ${esc(a.updated_at)}</p>`;view.append(c);if(['ADMIN','STUDENT','APPLICANT'].includes(me.role))button('Edit draft',()=>editApplication(a),c);else button('View application',()=>viewApplication(a.id),c);button('Status and messages',()=>applicationStatus(a.id),c,true);if(['ADMIN','STUDENT','APPLICANT'].includes(me.role))button('Request recommendation',()=>invitation(a),c,true);if(['ADMIN','ADVISOR','REVIEWER'].includes(me.role)){button('Recommendation letters',()=>letters(a.id),c,true);button('Review progress',()=>reviews(a.id),c,true);}if(me.role==='REVIEWER')button('Submit review',()=>editReview(a.id),c);if(['ADMIN','ADVISOR'].includes(me.role))button('Communicate status',()=>communicate(a.id),c,true);if(me.role==='ADMIN')button('Status / final decision',()=>decisionForm(a.id),c,true);}}
 function editApplication(a){const d=JSON.parse(a.details);heading('Application #'+a.id,'Save your draft at any time. Document uploads and final submission will be added in the next increment.');const names=[['full_name','Full name'],['pronoun','Preferred pronoun'],['mailing_address','Mailing address'],['email','Email','email'],['phone','Phone'],['date_of_birth','Date of birth','date'],['citizenship','Citizenship'],['country_of_birth','Country of birth'],['residence','Legal residence country'],['visa','Visa (if applicable)'],['military','US military affiliation'],['prior_ua','Previous UA affiliation'],['tuition','Resident tuition eligibility'],['ethnicity','Ethnicity'],['degree','Previous degree'],['university','University'],['degree_type','Degree type'],['credits','Total credits','number'],['degree_start','Degree start','date'],['degree_received','Degree received','date'],['gpa','Cumulative GPA'],['english_test_date','English proficiency test month/year'],['english_score','English proficiency score']];form('<div class="fields">'+names.map(([n,l,t])=>field(n,l,d[n],t||'text')).join('')+'</div>'+area('education_history','Additional education history',d.education_history)+area('statement','Personal statement',d.statement)+area('references','At least three references: names, titles, affiliations and contact information',d.references)+area('supplemental','Supplemental answers: sponsor, TA/RA experience and funding needs',d.supplemental),'Save draft',async data=>{await api(`/api/applications/${a.id}`,'POST',data);say('Draft saved to the database.');});}
 function invitation(a){heading('Recommendation invitation','Local delivery simulation. Share the seven-day credential with the intended reference, who must sign in with an approved REFERENCE account using the invited email.');form(field('email','Referee email','','email',true),'Generate invitation',async d=>{const r=await api(`/api/applications/${a.id}/invitations`,'POST',d);say('Simulation credential (shown once): '+r.token+'\nExpires in '+r.expires+'. No email was sent.');});}
 async function users(){const list=await api('/api/users');heading('User administration','Approve or reject account requests. Each decision records the administrator and time.');list.sort((a,b)=>(a.approval_status==='PENDING'?0:1)-(b.approval_status==='PENDING'?0:1));for(const u of list){const c=document.createElement('article');c.className='card';c.innerHTML=`<h2>${esc(u.first_name)} ${esc(u.last_name)} <small>(${esc(u.username)})</small></h2><p>${esc({APPROVED:'Enabled',PENDING:'Pending approval',REJECTED:'Rejected'}[u.approval_status])} · ${esc(u.role)} · Failed logins: ${u.failures}</p>`;view.append(c);if(u.approval_status==='PENDING'){for(const [decision,label] of [['APPROVE','Approve'],['REJECT','Reject']])button(label,async()=>{await api(`/api/users/${u.id}/review`,'POST',{decision});await users();say(`${u.username}: account ${decision==='APPROVE'?'approved':'rejected'}.`);},c);}button('Manage user',()=>editUser(u),c);button('Decision history',()=>reviewHistory(u),c,true);}}
@@ -25,8 +25,78 @@ function editUser(u){heading('Manage '+u.username,'Only administrators can chang
 async function home(){
  if(me.role==='REFERENCE')return referenceLetter();
  if(me.role==='IT')return support();
+ if(['STUDENT','APPLICANT'].includes(me.role))return applicantDashboard();
  if(['ADMIN','STUDENT','APPLICANT','ADVISOR','REVIEWER'].includes(me.role))return catalog();
  heading('Account','No functions are assigned to this role. Contact an administrator.');
+}
+function calendarDate(value){
+ if(!value)return 'No deadline specified';
+ return new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(value+'T00:00:00Z'));
+}
+function timestamp(value){return String(value||'').replace('T',' ').replace(/\.\d+$/,'');}
+function deadlineBadge(state,request=false){
+ const label=state==='OVERDUE'?(request?'Overdue':'Deadline passed'):state==='TODAY'?'Due today':'';
+ return label?` <span class="tag deadline-alert">${label}</span>`:'';
+}
+function applicationOverview(a){
+ return `<p><span class="tag">${esc(a.status_label)}</span> Decision: <strong>${esc(a.decision_label)}</strong></p>
+ <p>${esc(a.term)} · ${esc(a.campus)}</p>
+ <p><strong>Program deadline:</strong> ${esc(calendarDate(a.program_deadline))}${deadlineBadge(a.deadline_state)}</p>
+ <p class="muted">Application last updated: ${esc(timestamp(a.updated_at))}</p>`;
+}
+function requestList(requests,where,id,canResolve=false){
+ for(const r of requests){
+  const item=document.createElement('article');item.className='information-request';
+  item.innerHTML=`<p class="message-body">${esc(r.body)}</p><p><strong>${r.status==='RESOLVED'?'Resolved':'Action required'}</strong> · ${r.due_date?'Due '+esc(calendarDate(r.due_date)):'No deadline specified'}${deadlineBadge(r.deadline_state,true)}</p>
+  <p class="muted">Requested: ${esc(timestamp(r.created_at))}${r.resolved_at?' · Resolved: '+esc(timestamp(r.resolved_at)):''}</p>`;
+  where.append(item);
+  if(canResolve&&r.status==='OPEN')button('Mark resolved',async()=>{await api(`/api/applications/${id}/requests/${r.id}/resolve`,'POST');await applicationStatus(id);say('Information request resolved.');},item,true);
+ }
+}
+async function applicantDashboard(){
+ const list=await api('/api/dashboard');
+ heading('My application dashboard','Your application status, deadlines and requests for information.');
+ button('Refresh dashboard',applicantDashboard,view,true);
+ if(!list.length){view.insertAdjacentHTML('beforeend','<p>You have no applications yet. Browse programs to get started.</p>');button('Browse programs',catalog);return;}
+ for(const a of list){
+  const card=document.createElement('article');card.className='card';
+  card.innerHTML=`<h2>${esc(a.program_name)} · #${a.id}</h2>${applicationOverview(a)}<h3>Outstanding actions (${a.outstanding_count})</h3>`;
+  view.append(card);
+  const open=a.requests.filter(r=>r.status==='OPEN');
+  if(open.length)requestList(open,card,a.id);
+  else card.insertAdjacentHTML('beforeend','<p>No outstanding requests for information.</p>');
+  const latest=a.messages.at(-1);
+  if(latest)card.insertAdjacentHTML('beforeend',`<h3>Latest message</h3><p class="message-body">${esc(latest.body)}</p><p class="muted">${esc(timestamp(latest.created_at))}</p>`);
+  else card.insertAdjacentHTML('beforeend','<p>No messages yet.</p>');
+  button('Status and messages',()=>applicationStatus(a.id),card);
+  if(a.decision==='UNDECIDED'){
+   button('Edit draft',async()=>editApplication(await api(`/api/applications/${a.id}`)),card,true);
+   button('Request recommendation',()=>invitation(a),card,true);
+  }else button('View application',()=>viewApplication(a.id),card,true);
+ }
+}
+async function applicationStatus(id){
+ const a=await api(`/api/applications/${id}/summary`);
+ heading(`${a.program_name} · Application #${a.id}`,'Current status, information requests and message history.');
+ view.insertAdjacentHTML('beforeend',applicationOverview(a));
+ button('Refresh status',()=>applicationStatus(id),view,true);
+ button(['STUDENT','APPLICANT'].includes(me.role)?'Back to dashboard':'Back to applications',applications,view,true);
+ const canManage=['ADMIN','ADVISOR'].includes(me.role);
+ const open=a.requests.filter(r=>r.status==='OPEN'),resolved=a.requests.filter(r=>r.status==='RESOLVED');
+ const actions=document.createElement('section');actions.innerHTML=`<h2>Outstanding actions (${open.length})</h2>`;view.append(actions);
+ if(open.length)requestList(open,actions,id,canManage);
+ else actions.insertAdjacentHTML('beforeend','<p>No outstanding requests for information.</p>');
+ if(resolved.length){const history=document.createElement('section');history.innerHTML='<h2>Resolved requests</h2>';view.append(history);requestList(resolved,history,id);}
+ if(canManage){
+  const section=document.createElement('section');section.innerHTML='<h2>Request information</h2><p>The applicant will see this request and its deadline.</p>';view.append(section);
+  form(area('body','Information needed and how to provide it')+field('due_date','Response deadline (optional)','','date'),'Send information request',async data=>{await api(`/api/applications/${id}/requests`,'POST',data);await applicationStatus(id);say('Information request sent.');},section);
+ }
+ const messages=document.createElement('section');messages.innerHTML='<h2>Messages</h2>';view.append(messages);
+ if(!a.messages.length)messages.insertAdjacentHTML('beforeend','<p>No messages for this application yet.</p>');
+ for(const m of [...a.messages].reverse()){
+  const article=document.createElement('article');article.className='information-request';
+  article.innerHTML=`<p class="muted">${esc(timestamp(m.created_at))}</p><p class="message-body">${esc(m.body)}</p>`;messages.append(article);
+ }
 }
 function myAccount(){
  heading('My account','Update your contact information.');

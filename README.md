@@ -109,3 +109,9 @@ ADMIN represents the Graduate College administrator. New accounts use STUDENT; e
 Advisors manage assigned programs and communicate application status. Reviewers read assigned applications and submit their own comments, recommendations and review progress. ADMIN controls lifecycle statuses, final admission decisions and aggregate Reports. Students manage their own contact information and applications. IT sees Account support for lockout resets only; references see Submit letter. All permissions are enforced by the backend.
 
 See [docs/RBAC.md](docs/RBAC.md) for the permission matrix, API routes, demonstration details and assumptions requiring stakeholder confirmation. In particular, advisor access scope, IT support scope, confidential review visibility and final-decision/deferral rules are proposed rules.
+
+## Application dashboard (GDAS-026 / SXFT8-40)
+
+Students land on Dashboard after login. It shows their applications, current states and decisions, program deadlines, outstanding requests for information and the latest message. Open Status and messages for the timestamped message/request history; use Refresh to retrieve updates. Internal reviews and recommendation letters are not included.
+
+Admins and assigned advisors can open an application's Status and messages screen to create information requests with optional response deadlines and mark requests resolved. See [docs/APPLICANT_DASHBOARD.md](docs/APPLICANT_DASHBOARD.md) for the terminology, API, assumptions and test coverage. UI behavior tests run with `node --test src/test/js/dashboard.test.cjs` (Node.js is optional for running the application).

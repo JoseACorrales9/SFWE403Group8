@@ -23,7 +23,7 @@ class RoleAccessTests {
 
  @BeforeEach void setup(){
   var db=service.database();
-  for(String table:List.of("application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
+  for(String table:List.of("application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
   db.update("DELETE FROM accounts WHERE username<>'admin'");
   for(String[] entry:new String[][]{{"alice","STUDENT"},{"bob","APPLICANT"},{"advisor","ADVISOR"},{"reviewer","REVIEWER"},{"support","IT"},{"referee","REFERENCE"},{"otherref","REFERENCE"}}){
    service.register(Map.of("username",entry[0],"password","Test-password-403","first_name","Test","last_name","Person","email",entry[0]+"@example.test","phone","555-0100","question1","First question?","answer1","first","question2","Second question?","answer2","second"));

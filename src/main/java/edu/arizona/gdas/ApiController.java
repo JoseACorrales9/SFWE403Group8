@@ -63,6 +63,5 @@ public class ApiController {
   String details=json.writeValueAsString(m);if(details.length()>20000)throw bad("Application is too large.");
   db.update("UPDATE applications SET details=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",details,id);
  }
- @GetMapping("/applications/{id}/messages") List<Map<String,Object>> messages(Principal p,@PathVariable long id){s.application(id,user(p));return db.queryForList("SELECT * FROM messages WHERE application_id=? ORDER BY id",id);}
  @PostMapping("/applications/{id}/invitations") Map<String,String> invite(Principal p,@PathVariable long id,@RequestBody Map<String,String> m){return Map.of("token",s.invite(id,user(p),m.get("email")),"delivery","SIMULATED","expires","7 days");}
 }
