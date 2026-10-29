@@ -14,7 +14,7 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 1 | SXFT8-10 | Pending registration and hashed secrets; registrationIsPendingAndHashesSecrets | Full Jira acceptance review |
 | 1 | SXFT8-11 | Login, approval and five-attempt lockout; fifthFailureLocksEvenCorrectPassword, realLoginAndApprovalWorkflow | Browser acceptance review |
 | 1 | SXFT8-24 | H2 account persistence and restricted API projection | Manual restart demonstration |
-| 2 | SXFT8-38 | Admin approval form and enforcement | Full approval acceptance review |
+| 2 | SXFT8-38 / GDAS-009 | Admin Approve/Reject actions, pending/rejected access enforcement, persistent decision history, and login after approval; acceptance tests listed below | Browser acceptance review |
 | 2 | SXFT8-39 | Applicant ownership/admin restrictions; applicantCannotManageUsersOrPrograms, ownerIsolationAndDraftPersistence, disabledSessionCannotReadRecords | Advisor/program and reviewer assignments; all-role tests |
 | 2 | SXFT8-40 | Draft status, decision and invitation message display | Full lifecycle/status notifications |
 | 2 | SXFT8-41 | Random hashed expiring invitation issuance | Redemption, expiry/use enforcement, delivery and recommender workflow |
@@ -29,6 +29,14 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 2 | SXFT8-26 | Program persistence and seeded examples | Multi-campus/term relational model |
 
 ## Requirements and automated checks
+
+GDAS-009 acceptance criteria were supplied for this increment:
+
+- Pending accounts cannot use protected features: `pendingAccountsCannotUseProtectedFeatures`, `realLoginAndApprovalWorkflow`.
+- Authorized admin can approve or reject: `reviewAndHistoryRequireAnActiveAdministrator`, `rejectionIsRecordedAndRecoveryCannotEnableAccount`, `invalidReviewsAndSelfRejectionDoNotChangeAccounts`.
+- Approval action is recorded: `realLoginAndApprovalWorkflow`, `repeatedDecisionsAreIdempotentAndHistoryIsPreserved`, `profileApprovalChangesAreAuditedAndFailedEditsRollBack`.
+- Approved user can authenticate: `realLoginAndApprovalWorkflow` exercises the approval HTTP endpoint, actual login and protected requests.
+- Revoked access also applies to existing sessions: `rejectionRevokesAnExistingSession`.
 
 - 9.1.1 / 9.2.1: registrationIsPendingAndHashesSecrets.
 - 9.1.2: fifthFailureLocksEvenCorrectPassword, successfulLoginClearsFailures, realLoginAndApprovalWorkflow.

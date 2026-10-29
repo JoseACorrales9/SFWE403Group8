@@ -62,7 +62,7 @@ Visit http://localhost:8080 after the log reports the application started.
 1. Sign in as admin. Explore the three emulated graduate programs.
 2. Sign out and create a student account. Enter two distinct security questions and remember the answers.
 3. Try to sign in before approval: access is denied.
-4. Sign in as admin, open Users, select Manage user, set Account approved to true, and save.
+4. Sign in as admin, open Users, and select Approve on the pending account. Use Reject to deny a request; rejected accounts remain unable to sign in. Decision history shows the administrator and timestamp for each decision.
 5. Sign in as the student. Start an application from Programs, then Edit draft, enter information, and Save draft.
 6. Restart the application and sign in again: the draft remains.
 7. Generate a recommendation invitation with a fictional email. Delivery is explicitly simulated; no email is sent and the referee redemption screen is not built yet.
@@ -93,3 +93,11 @@ The bootstrap administrator uses random recovery answers, so it cannot use the p
 Set `GDAS_ADMIN_PASSWORD` before running tests (the tests use a separate in-memory database). `mvn clean verify` runs the tests and packages the application. Reports are in `target/surefire-reports`. GitHub Actions sets a fictional test-only bootstrap password; it is not a deployed account password.
 
 See docs/SPRINT_STATUS.md for remaining acceptance work. In particular, successful draft saving does not mean a complete application can be submitted.
+
+## Account approval (GDAS-009 / SXFT8-38)
+
+Pending requests appear first under Users with Approve and Reject actions. Only an active ADMIN can make decisions or read decision history. Approval enables login; rejection blocks login and protected API access, including access through an existing session. Password recovery cannot enable a pending or rejected account.
+
+Manage user still supports changing Account approved. Changing it to true records approval; changing an enabled account to false records rejection. Saving an unchanged approval flag does not make a new decision. An administrator can reconsider a rejected account by setting Account approved to true. Administrators cannot reject or disable themselves.
+
+Decisions are stored in `account_reviews` with the affected account, administrator, decision and timestamp. Each decision and access change commit in one transaction; repeating the same decision does not duplicate history. The new table is created automatically on startup, including for existing databases. Existing account access flags are preserved; historical decisions made before this change are not backfilled.

@@ -44,7 +44,40 @@ public class AdmissionsService {
  }
  public Map<String,Object> active(String name){var u=account(name);if(!(Boolean)u.get("approved")||(Integer)u.get("failures")>=5)throw new ResponseStatusException(HttpStatus.FORBIDDEN);return u;}
  public void admin(Map<String,Object> u){if(!"ADMIN".equals(u.get("role")))throw new ResponseStatusException(HttpStatus.FORBIDDEN);}
- public Map<String,Object> publicUser(Map<String,Object> u){var copy=new LinkedHashMap<>(u);for(String s:List.of("password_hash","answer1","answer2"))copy.remove(s);return copy;}
+ public Map<String,Object> publicUser(Map<String,Object> u){var copy=new LinkedHashMap<>(u);for(String s:List.of("password_hash","answer1","answer2"))copy.remove(s);copy.put("approval_status",approvalStatus(u));return copy;}
+ private String approvalStatus(Map<String,Object> u){
+  if(Boolean.TRUE.equals(u.get("approved")))return "APPROVED";
+  var decisions=db.queryForList("SELECT decision FROM account_reviews WHERE account_id=? ORDER BY id DESC LIMIT 1",String.class,u.get("id"));
+  return !decisions.isEmpty()&&"REJECT".equals(decisions.get(0))?"REJECTED":"PENDING";
+ }
+ private Map<String,Object> accountForReview(long id){
+  var rows=db.queryForList("SELECT * FROM accounts WHERE id=? FOR UPDATE",id);
+  if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+  return rows.get(0);
+ }
+ // Both entry points lock the account and commit its access flag and audit record together.
+ @Transactional public void reviewAccount(String administrator,long id,String decision){
+  var actor=active(administrator);admin(actor);
+  if(!List.of("APPROVE","REJECT").contains(decision==null?"":decision))throw bad("Choose APPROVE or REJECT.");
+  recordReview(actor,accountForReview(id),decision);
+ }
+ @Transactional public void updateApproval(String administrator,long id,boolean approved){
+  var actor=active(administrator);admin(actor);var target=accountForReview(id);
+  if(approved!=(Boolean)target.get("approved"))recordReview(actor,target,approved?"APPROVE":"REJECT");
+ }
+ private void recordReview(Map<String,Object> actor,Map<String,Object> target,String decision){
+  boolean approved="APPROVE".equals(decision);
+  if(actor.get("id").equals(target.get("id"))&&!approved)throw bad("You cannot disable your own administrator account.");
+  String status=approvalStatus(target);
+  if((approved&&"APPROVED".equals(status))||(!approved&&"REJECTED".equals(status)))return;
+  db.update("UPDATE accounts SET approved=? WHERE id=?",approved,target.get("id"));
+  db.update("INSERT INTO account_reviews(account_id,administrator_id,decision) VALUES(?,?,?)",target.get("id"),actor.get("id"),decision);
+ }
+ public List<Map<String,Object>> accountReviews(String administrator,long id){
+  admin(active(administrator));
+  if(db.queryForObject("SELECT COUNT(*) FROM accounts WHERE id=?",Integer.class,id)==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+  return db.queryForList("SELECT r.id,r.account_id,r.administrator_id,a.username AS administrator,r.decision,r.created_at FROM account_reviews r JOIN accounts a ON a.id=r.administrator_id WHERE r.account_id=? ORDER BY r.id DESC",id);
+ }
  public synchronized void recover(Map<String,String> m){
   password(m.get("password"));
   Map<String,Object> u;try{u=account(required(m,"username",80).toLowerCase(Locale.ROOT));}catch(BadCredentialsException e){throw bad("Recovery failed. Contact an administrator.");}

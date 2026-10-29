@@ -20,12 +20,16 @@ public class ApiController {
  @PostMapping("/recover") void recover(@RequestBody Map<String,String> m){s.recover(m);}
  @GetMapping("/me") Map<String,Object> me(Principal p){return s.publicUser(user(p));}
  @GetMapping("/users") List<Map<String,Object>> users(Principal p){s.admin(user(p));return db.queryForList("SELECT * FROM accounts ORDER BY id").stream().map(s::publicUser).toList();}
+ @PostMapping("/users/{id}/review") void reviewUser(Principal p,@PathVariable long id,@RequestBody Map<String,String> m){s.reviewAccount(p.getName(),id,m.get("decision"));}
+ @GetMapping("/users/{id}/reviews") List<Map<String,Object>> reviews(Principal p,@PathVariable long id){return s.accountReviews(p.getName(),id);}
  @PostMapping("/users/{id}") @Transactional void updateUser(Principal p,@PathVariable long id,@RequestBody Map<String,String> m){
   var actor=user(p);s.admin(actor);
   String role=required(m,"role",30);if(!List.of("APPLICANT","ADMIN","ADVISOR","REVIEWER","IT","REFERENCE").contains(role))throw bad("Invalid role.");
+  if(!"true".equals(m.get("approved"))&&!"false".equals(m.get("approved")))throw bad("Choose true or false for approved.");
   boolean approved="true".equals(m.get("approved"));
   if(actor.get("id").equals(id)&&(!approved||!role.equals("ADMIN")))throw bad("You cannot disable or demote your own administrator account.");
-  int count=db.update("UPDATE accounts SET role=?,approved=?,first_name=?,last_name=?,email=?,phone=? WHERE id=?",role,approved,required(m,"first_name",100),required(m,"last_name",100),required(m,"email",200),required(m,"phone",40),id);
+  s.updateApproval(p.getName(),id,approved);
+  int count=db.update("UPDATE accounts SET role=?,first_name=?,last_name=?,email=?,phone=? WHERE id=?",role,required(m,"first_name",100),required(m,"last_name",100),required(m,"email",200),required(m,"phone",40),id);
   if(count==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);
   if("true".equals(m.get("unlock")))db.update("UPDATE accounts SET failures=0,recovery_failures=0 WHERE id=?",id);
   if(!m.getOrDefault("password","").isBlank()){password(m.get("password"));db.update("UPDATE accounts SET password_hash=? WHERE id=?",s.passwordEncoder().encode(m.get("password")),id);}

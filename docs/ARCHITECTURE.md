@@ -26,4 +26,6 @@ A 256-bit random credential is shown once, stored only as a SHA-256 hash with se
 
 ## Database evolution
 
+GDAS-009 adds the `account_reviews` table without altering existing account records. Each review references the target and administrator accounts and stores APPROVE or REJECT with a database timestamp. The API derives APPROVED from the existing access flag, REJECTED from the latest rejection when access is disabled, and PENDING otherwise. No historical decisions are invented for existing accounts. Review operations lock the target account and save its access flag and audit entry in one transaction; the existing profile-edit route uses the same review logic. History has an administrator-only read endpoint and no update/delete endpoint.
+
 H2 avoids a separate local server. Schema creation uses CREATE TABLE IF NOT EXISTS, not a migration system. Add Flyway or Liquibase before changing existing tables. PostgreSQL can be adopted later with explicit migrations and compatibility tests; changing a connection string alone is not a verified migration.
