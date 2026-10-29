@@ -12,12 +12,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AdmissionsService {
- final JdbcTemplate db; final PasswordEncoder encoder;
- public AdmissionsService(JdbcTemplate db,PasswordEncoder encoder){this.db=db;this.encoder=encoder;}
+ final JdbcTemplate db; final PasswordEncoder encoder; final AccessControl access;
+ public AdmissionsService(JdbcTemplate db,PasswordEncoder encoder,AccessControl access){this.db=db;this.encoder=encoder;this.access=access;}
  public JdbcTemplate database(){return db;}
  public PasswordEncoder passwordEncoder(){return encoder;}
  public static String required(Map<String,String> m,String k,int max){
-  String v=m.getOrDefault(k,"").trim();
+  String v=Objects.toString(m.get(k),"").trim();
   if(v.isEmpty()||v.length()>max) throw bad("Provide a valid "+k+" (maximum "+max+" characters)."); return v;
  }
  static ResponseStatusException bad(String m){return new ResponseStatusException(HttpStatus.BAD_REQUEST,m);}
@@ -29,7 +29,7 @@ public class AdmissionsService {
   if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad("Provide a valid email.");
   String q1=required(m,"question1",200),q2=required(m,"question2",200);
   if(q1.equalsIgnoreCase(q2))throw bad("Choose two different security questions.");
-  db.update("INSERT INTO accounts(username,password_hash,first_name,last_name,email,phone,net_id,question1,answer1,question2,answer2) VALUES(?,?,?,?,?,?,?,?,?,?,?)",user,encoder.encode(m.get("password")),required(m,"first_name",100),required(m,"last_name",100),email,required(m,"phone",40),m.getOrDefault("net_id",""),q1,encoder.encode(required(m,"answer1",72).toLowerCase(Locale.ROOT)),q2,encoder.encode(required(m,"answer2",72).toLowerCase(Locale.ROOT)));
+  db.update("INSERT INTO accounts(username,password_hash,first_name,last_name,email,phone,net_id,question1,answer1,question2,answer2,role) VALUES(?,?,?,?,?,?,?,?,?,?,?,'STUDENT')",user,encoder.encode(m.get("password")),required(m,"first_name",100),required(m,"last_name",100),email,required(m,"phone",40),m.getOrDefault("net_id",""),q1,encoder.encode(required(m,"answer1",72).toLowerCase(Locale.ROOT)),q2,encoder.encode(required(m,"answer2",72).toLowerCase(Locale.ROOT)));
  }
  public Map<String,Object> account(String name){
   var rows=db.queryForList("SELECT * FROM accounts WHERE username=?",name);
@@ -86,13 +86,11 @@ public class AdmissionsService {
   db.update("UPDATE accounts SET password_hash=?,failures=0,recovery_failures=0 WHERE id=?",encoder.encode(m.get("password")),u.get("id"));
  }
  public Map<String,Object> application(long id,Map<String,Object> u){
-  var rows=db.queryForList("SELECT * FROM applications WHERE id=?",id);
-  if(rows.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-  var a=rows.get(0);if(!"ADMIN".equals(u.get("role"))&&!a.get("account_id").equals(u.get("id")))throw new ResponseStatusException(HttpStatus.FORBIDDEN);return a;
+  return access.application(id,u);
  }
  public static String digest(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  @Transactional public String invite(long id,Map<String,Object> u,String email){
-  application(id,u);if(email==null||!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||email.length()>200)throw bad("Provide a valid referee email.");
+  access.editApplication(id,u);if(email==null||!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||email.length()>200)throw bad("Provide a valid referee email.");
   byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);String token=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
   db.update("INSERT INTO invitations(application_id,email,token_hash,expires_at) VALUES(?,?,?,?)",id,email,digest(token),java.sql.Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
   db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Recommendation invitation created for "+email+". Local simulation: email not sent.");return token;

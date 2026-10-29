@@ -15,9 +15,9 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 1 | SXFT8-11 | Login, approval and five-attempt lockout; fifthFailureLocksEvenCorrectPassword, realLoginAndApprovalWorkflow | Browser acceptance review |
 | 1 | SXFT8-24 | H2 account persistence and restricted API projection | Manual restart demonstration |
 | 2 | SXFT8-38 / GDAS-009 | Admin Approve/Reject actions, pending/rejected access enforcement, persistent decision history, and login after approval; acceptance tests listed below | Browser acceptance review |
-| 2 | SXFT8-39 | Applicant ownership/admin restrictions; applicantCannotManageUsersOrPrograms, ownerIsolationAndDraftPersistence, disabledSessionCannotReadRecords | Advisor/program and reviewer assignments; all-role tests |
+| 2 | SXFT8-39 / GDAS-013 | Backend role/record restrictions, assignments, review/status/decision controls, support and reference workflows; RoleAccessTests | Stakeholder confirmation of proposed rules in RBAC.md; browser acceptance |
 | 2 | SXFT8-40 | Draft status, decision and invitation message display | Full lifecycle/status notifications |
-| 2 | SXFT8-41 | Random hashed expiring invitation issuance | Redemption, expiry/use enforcement, delivery and recommender workflow |
+| 2 | SXFT8-41 | Hashed invitation issuance plus account-bound, expiring, single-use text letter submission | Email delivery/verification, attachments, invitation-only sign-in, full acceptance review |
 | 2 | SXFT8-12 | Two-answer password recovery; recoveryNeedsBothAnswers | Revoke all sessions after reset; review recovery UX |
 | 2 | SXFT8-13 | Admin edits profile, roles, password and lockout | Full field validation and acceptance tests |
 | 2 | SXFT8-14 | Draft form for personal, education, statement and references | Structured repeating education/references, uploads, payment simulation, submission validation |
@@ -29,6 +29,8 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 2 | SXFT8-26 | Program persistence and seeded examples | Multi-campus/term relational model |
 
 ## Requirements and automated checks
+
+GDAS-013 uses the Release Plan responsibilities supplied with the request. RoleAccessTests covers student ownership, assigned advisor access, assigned reviewer comments/recommendations/progress, reference-only letter submission, Graduate College administration and restricted IT support. It also tests backend denials independently of UI controls. Detailed rules and stakeholder assumptions are in RBAC.md.
 
 GDAS-009 acceptance criteria were supplied for this increment:
 
@@ -49,6 +51,6 @@ GDAS-009 acceptance criteria were supplied for this increment:
 
 1. Review scope/state decisions and run the local demo with the team.
 2. Complete normalized application fields, uploads and required-field validation.
-3. Add advisor/program assignments and tests for the full permission matrix.
-4. Complete secure invitation redemption and reference submission.
-5. Add submission/status transitions, expand integration tests, and collect Jira evidence.
+3. Confirm the GDAS-013 proposed permission matrix and status/decision vocabulary in RBAC.md.
+4. Complete reference email delivery/verification, attachments and invitation-only sign-in.
+5. Add validated student submission, confirm lifecycle transition rules and collect Jira evidence.

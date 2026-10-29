@@ -1,3 +1,11 @@
+# GDAS-013 verification (2026-10-28)
+
+- Windows PowerShell, JDK 24 with Java 17 release target, Maven 3.9.11.
+- `mvn verify`: passed; 27 tests, 0 failures, 0 errors, 0 skipped; executable JAR packaged.
+- The 11 RoleAccessTests cover every role, ownership and assignment boundaries, current-session revocation, reviewer/final-decision separation, profile escalation attempts, support-data restrictions, letter recipient/expiry/reuse, pending-account enforcement and CSRF. The 16 AdmissionsTests preserve GDAS-009 regression coverage.
+- JavaScript syntax, whitespace checks and Node-based UI smoke checks passed for all six roles plus the legacy APPLICANT value. The smoke checks exercised role navigation, application controls and the new screens using a simulated DOM. Full browser rendering and end-to-end browser interaction were not manually verified.
+- Stakeholder confirmation remains necessary for the proposed policies documented in RBAC.md.
+
 # GDAS-009 verification (2026-10-28)
 
 - Windows PowerShell, JDK 24 compiling with Java 17 release target, Maven 3.9.11.

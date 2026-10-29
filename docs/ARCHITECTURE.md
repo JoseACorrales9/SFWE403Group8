@@ -12,19 +12,21 @@ Implement graduate admissions. The ConOps project overview and sections 9.1–9.
 
 ## SXFT8-32: proposed normalized states
 
-Application status: IN_PROCESS -> SUBMITTED -> IN_REVIEW. Decision is a separate field: UNDECIDED, RECOMMEND, DENY, DEFER, INTENT_TO_MATRICULATE. These proposed values need team agreement. The current code creates IN_PROCESS/UNDECIDED drafts only. Submission, review and decision transitions are not implemented. Application edits are blocked if the decision is no longer UNDECIDED; the team must resolve how deferral affects continued editing before implementing decisions.
+Applications begin IN_PROCESS/UNDECIDED. GDAS-013 adds ADMIN status controls for IN_PROCESS, SUBMITTED and IN_REVIEW, plus final decisions ADMIT, DENY and DEFER. Reviewer recommendations remain separate from admission decisions. Final decisions close draft/review updates. This proposed vocabulary and deferral behavior require stakeholder confirmation; see RBAC.md. Student submission validation, payment and required-document checks remain outstanding.
 
 ## Authorization
 
-Accounts default to APPLICANT and pending approval. ADMIN can approve users, maintain programs and read/edit all drafts. APPLICANT can browse programs and read/edit its own drafts. Other role names are reserved; advisor program assignments and reviewer workflows are not implemented. API checks reload approval and role data from the database each time, so a revoked account loses API access even with an existing session. Self-demotion/self-disabling by the logged-in administrator is blocked.
+New accounts receive STUDENT and remain pending approval; legacy APPLICANT accounts retain equivalent permissions. AccessControl enforces roles, ownership and database-backed program/application assignments. WorkflowService separates student edits, advisor messages, reviewer submissions and ADMIN decisions. IT is limited to lockout support; REFERENCE is limited to authorized letter submission. API checks reload approval and role data from the database each time, so revocations apply to existing sessions. Self-demotion/self-disabling by administrators is blocked. See RBAC.md for the full proposed permission matrix and assumptions.
 
 Login is locked after five incorrect attempts. Admin can unlock. Recovery requires both original answers and locks recovery after five failures. The current synchronized counters assume a single running Java instance. Distributed deployment needs database-level concurrency protection. Password reset does not revoke all existing sessions yet; add session invalidation before multi-user deployment.
 
 ## Invitation increment
 
-A 256-bit random credential is shown once, stored only as a SHA-256 hash with seven-day expiry and an unused flag. No external messages are sent. Recipient redemption, expiry enforcement at redemption, one-use consumption, recommender login and letter upload remain outstanding; token issuance alone does not complete SXFT8-41.
+A 256-bit random credential is shown once, stored only as a SHA-256 hash with seven-day expiry and an unused flag. GDAS-013 adds plain-text letter submission for an approved REFERENCE account whose email matches the invitation. Expiry and single-use consumption are enforced transactionally. References cannot browse application records. No external messages are sent; attachment upload, email verification/delivery and an invitation-only sign-in experience remain outstanding.
 
 ## Database evolution
+
+GDAS-013 adds program_advisors, application_reviewers, application_reviews and recommendation_letters using CREATE TABLE IF NOT EXISTS. Registration explicitly supplies STUDENT so existing databases need no default-column migration. Existing APPLICANT accounts remain supported.
 
 GDAS-009 adds the `account_reviews` table without altering existing account records. Each review references the target and administrator accounts and stores APPROVE or REJECT with a database timestamp. The API derives APPROVED from the existing access flag, REJECTED from the latest rejection when access is disabled, and PENDING otherwise. No historical decisions are invented for existing accounts. Review operations lock the target account and save its access flag and audit entry in one transaction; the existing profile-edit route uses the same review logic. History has an administrator-only read endpoint and no update/delete endpoint.
 
