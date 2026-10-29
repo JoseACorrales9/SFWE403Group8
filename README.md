@@ -65,7 +65,7 @@ Visit http://localhost:8080 after the log reports the application started.
 4. Sign in as admin, open Users, and select Approve on the pending account. Use Reject to deny a request; rejected accounts remain unable to sign in. Decision history shows the administrator and timestamp for each decision.
 5. Sign in as the student. Start an application from Programs, then Edit draft, enter information, and Save draft.
 6. Restart the application and sign in again: the draft remains.
-7. Generate a recommendation invitation with a fictional email. Delivery is explicitly simulated; no email is sent. An approved REFERENCE account using the invited email can enter the credential under Submit letter.
+7. As admin or an assigned advisor, open Applications > Recommendation invitations. Enter a fictional recommender email, request details and deadline. The default preview mode shows the email once without sending it. Sign out, open its submission link, and sign in with the generated login name and authorization code to submit the letter. Configure SMTP to send real invitations; see below.
 8. Test lockout using five incorrect login attempts. Admin can reset the lockout under Manage user.
 
 ## Source layout
@@ -115,3 +115,11 @@ See [docs/RBAC.md](docs/RBAC.md) for the permission matrix, API routes, demonstr
 Students land on Dashboard after login. It shows their applications, current states and decisions, program deadlines, outstanding requests for information and the latest message. Open Status and messages for the timestamped message/request history; use Refresh to retrieve updates. Internal reviews and recommendation letters are not included.
 
 Admins and assigned advisors can open an application's Status and messages screen to create information requests with optional response deadlines and mark requests resolved. See [docs/APPLICANT_DASHBOARD.md](docs/APPLICANT_DASHBOARD.md) for the terminology, API, assumptions and test coverage. UI behavior tests run with `node --test src/test/js/dashboard.test.cjs` (Node.js is optional for running the application).
+
+## Recommendation invitations (GDAS-027 / SXFT8-41)
+
+ADMIN and assigned ADVISOR accounts issue and resend recommendation invitations. Each invitation creates a unique REFERENCE login restricted to one application, with a random authorization code that expires within seven days or at the recommendation deadline, whichever comes first. Resending replaces the code and revokes older sessions. Submission consumes the invitation.
+
+Email includes the submission link, login name, authorization code, applicant/program, request details and deadline. Delivery history distinguishes a preview, pending outcome, SMTP acceptance and failure. The default `GDAS_MAIL_MODE=preview` sends no email; set `GDAS_MAIL_MODE=smtp` and the SMTP/public URL configuration in [docs/RECOMMENDATION_INVITATIONS.md](docs/RECOMMENDATION_INVITATIONS.md) for delivery. Mail-server acceptance does not confirm inbox delivery.
+
+Run all UI behavior checks with `node --test src/test/js/dashboard.test.cjs src/test/js/invitations.test.cjs`. Java integration tests run with `mvn verify`.

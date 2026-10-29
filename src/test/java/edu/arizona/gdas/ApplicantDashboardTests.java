@@ -26,7 +26,7 @@ class ApplicantDashboardTests {
 
     @BeforeEach void setup() {
         var db = accounts.database();
-        for (String table : List.of("application_requests", "application_reviews", "recommendation_letters", "application_reviewers",
+        for (String table : List.of("invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers",
                 "program_advisors", "invitations", "messages", "applications", "account_reviews")) db.update("DELETE FROM " + table);
         db.update("DELETE FROM accounts WHERE username<>'admin'");
         for (String name : List.of("alice", "bob", "advisor", "reviewer")) {

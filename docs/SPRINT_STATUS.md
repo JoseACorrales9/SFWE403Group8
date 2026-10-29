@@ -17,7 +17,7 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 2 | SXFT8-38 / GDAS-009 | Admin Approve/Reject actions, pending/rejected access enforcement, persistent decision history, and login after approval; acceptance tests listed below | Browser acceptance review |
 | 2 | SXFT8-39 / GDAS-013 | Backend role/record restrictions, assignments, review/status/decision controls, support and reference workflows; RoleAccessTests | Stakeholder confirmation of proposed rules in RBAC.md; browser acceptance |
 | 2 | SXFT8-40 / GDAS-026 | Owner-only dashboard, canonical state labels, deadlines, information requests and timestamped messages; ApplicantDashboardTests and dashboard.test.cjs | Browser acceptance; confirm GDAS-002 vocabulary with stakeholders |
-| 2 | SXFT8-41 | Hashed invitation issuance plus account-bound, expiring, single-use text letter submission | Email delivery/verification, attachments, invitation-only sign-in, full acceptance review |
+| 2 | SXFT8-41 / GDAS-027 | Advisor/admin issuance, scoped login/code, deadline email, expiry/resend revocation and delivery history; RecommendationInvitationTests, InvitationMailerTests, invitations.test.cjs | Configure and exercise real SMTP; browser acceptance; confirm policy assumptions in RECOMMENDATION_INVITATIONS.md |
 | 2 | SXFT8-12 | Two-answer password recovery; recoveryNeedsBothAnswers | Revoke all sessions after reset; review recovery UX |
 | 2 | SXFT8-13 | Admin edits profile, roles, password and lockout | Full field validation and acceptance tests |
 | 2 | SXFT8-14 | Draft form for personal, education, statement and references | Structured repeating education/references, uploads, payment simulation, submission validation |
@@ -29,6 +29,13 @@ Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF a
 | 2 | SXFT8-26 | Program persistence and seeded examples | Multi-campus/term relational model |
 
 ## Requirements and automated checks
+
+GDAS-027 acceptance mapping (details in RECOMMENDATION_INVITATIONS.md):
+
+- Unique, expiring and applicant-bound: integration tests verify separate credentials, hashed storage, deadline cap, scoped login and single-use submission.
+- Email link/deadline: integration tests inspect the full email; mail adapter unit tests verify the SMTP message and failure handling.
+- Resend controls old codes: actual login/session tests verify old credentials and sessions fail even when replacement delivery fails.
+- Delivery status: integration tests cover committed PENDING attempts, PREVIEW/SMTP_ACCEPTED/FAILED results and persisted history; UI tests cover display and resend.
 
 GDAS-026 acceptance mapping (details in APPLICANT_DASHBOARD.md):
 
@@ -52,12 +59,12 @@ GDAS-009 acceptance criteria were supplied for this increment:
 - 9.1.3: recoveryNeedsBothAnswers.
 - 9.7.6–9.7.8: anonymousAndCsrfRequestsDenied, applicantCannotManageUsersOrPrograms, disabledSessionCannotReadRecords.
 - 9.1.5–9.1.6 / 9.2.3: ownerIsolationAndDraftPersistence covers draft storage and object ownership only.
-- Recommendation invitation: ownerIsolationAndDraftPersistence checks token hashing and future expiry, not redemption.
+- 9.1.13 / 9.4.2: RecommendationInvitationTests covers issuance, scoped sign-in, submission, expiry, resend, delivery history and authorization; InvitationMailerTests covers the SMTP adapter.
 
 ## Next implementation order
 
 1. Review scope/state decisions and run the local demo with the team.
 2. Complete normalized application fields, uploads and required-field validation.
 3. Confirm the GDAS-013 proposed permission matrix and status/decision vocabulary in RBAC.md.
-4. Complete reference email delivery/verification, attachments and invitation-only sign-in.
+4. Validate invitation email delivery with the team's SMTP configuration, confirm invitation policy assumptions and implement recommendation attachments if required by their separate story.
 5. Add validated student submission, confirm lifecycle transition rules and collect Jira evidence.

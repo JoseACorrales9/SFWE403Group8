@@ -94,8 +94,15 @@ public class AccessControl {
  }
  @Transactional public void submitLetter(Map<String,Object> actor,Map<String,String> input){
   requireRole(actor,"REFERENCE");
-  String token=required(input,"token",100),body=required(input,"body",4000);
-  var invitations=db.queryForList("SELECT * FROM invitations WHERE token_hash=? AND LOWER(email)=LOWER(?) AND used=FALSE AND expires_at>CURRENT_TIMESTAMP FOR UPDATE",digest(token),actor.get("email"));
+  String body=required(input,"body",4000);
+  List<Map<String,Object>> invitations;
+  if(actor.containsKey("invitation_id")){
+   if(!Set.of("body").containsAll(input.keySet()))throw bad("This login can submit only its invited letter.");
+   invitations=db.queryForList("SELECT * FROM invitations WHERE id=? AND token_hash=? AND used=FALSE AND expires_at>CURRENT_TIMESTAMP FOR UPDATE",actor.get("invitation_id"),actor.get("invitation_version"));
+  }else{
+   String token=required(input,"token",100);
+   invitations=db.queryForList("SELECT i.* FROM invitations i WHERE i.token_hash=? AND LOWER(i.email)=LOWER(?) AND i.used=FALSE AND i.expires_at>CURRENT_TIMESTAMP AND NOT EXISTS (SELECT 1 FROM recommendation_invitation_details d WHERE d.invitation_id=i.id) FOR UPDATE",digest(token),actor.get("email"));
+  }
   if(invitations.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invitation is unavailable.");
   var invitation=invitations.get(0);
   int consumed=db.update("UPDATE invitations SET used=TRUE WHERE id=? AND used=FALSE AND expires_at>CURRENT_TIMESTAMP",invitation.get("id"));

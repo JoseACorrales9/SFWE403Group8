@@ -16,7 +16,8 @@ public class SecurityConfig {
   http.authenticationProvider(new AuthenticationProvider(){
    public Authentication authenticate(Authentication a) throws AuthenticationException {
     var u=service.authenticate(a.getName(),a.getCredentials().toString());
-    return new UsernamePasswordAuthenticationToken(u.get("username"),null,List.of(new SimpleGrantedAuthority("ROLE_"+u.get("role"))));
+    Object principal=u.containsKey("invitation_version")?new InvitationPrincipal((String)u.get("username"),(String)u.get("invitation_version")):u.get("username");
+    return new UsernamePasswordAuthenticationToken(principal,null,List.of(new SimpleGrantedAuthority("ROLE_"+u.get("role"))));
    }
    public boolean supports(Class<?> c){return UsernamePasswordAuthenticationToken.class.isAssignableFrom(c);}
   });

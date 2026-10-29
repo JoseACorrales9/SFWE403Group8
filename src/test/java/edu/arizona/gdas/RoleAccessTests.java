@@ -23,7 +23,7 @@ class RoleAccessTests {
 
  @BeforeEach void setup(){
   var db=service.database();
-  for(String table:List.of("application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
+  for(String table:List.of("invitation_deliveries", "recommendation_invitation_details", "application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
   db.update("DELETE FROM accounts WHERE username<>'admin'");
   for(String[] entry:new String[][]{{"alice","STUDENT"},{"bob","APPLICANT"},{"advisor","ADVISOR"},{"reviewer","REVIEWER"},{"support","IT"},{"referee","REFERENCE"},{"otherref","REFERENCE"}}){
    service.register(Map.of("username",entry[0],"password","Test-password-403","first_name","Test","last_name","Person","email",entry[0]+"@example.test","phone","555-0100","question1","First question?","answer1","first","question2","Second question?","answer2","second"));
@@ -47,7 +47,7 @@ class RoleAccessTests {
  }
  Map<String,String> review(){return Map.of("comments","Strong academic preparation","recommendation","RECOMMEND","review_status","COMPLETED");}
  Map<String,String> profile(String name){var u=service.account(name);return Map.of("first_name","Updated","last_name","Person","email",u.get("email").toString(),"phone","555-0100");}
- String invite(long application,String email){return service.invite(application,service.account("admin"),email);}
+ String invite(long application,String email){String token=UUID.randomUUID().toString();service.database().update("INSERT INTO invitations(application_id,email,token_hash,expires_at) VALUES(?,?,?,?)",application,email,AdmissionsService.digest(token),java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(86400)));return token;}
 
  @Test void studentsOnlyAccessTheirOwnRecordsAndCannotEscalateTheirProfile() throws Exception{
   read("alice","/api/applications").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(application1));
@@ -81,7 +81,7 @@ class RoleAccessTests {
   read("alice","/api/applications/"+application1+"/messages").andExpect(jsonPath("$[0].body").value("Your application is awaiting review."));
   write("advisor","/api/applications/"+application2+"/messages",Map.of("body","Unauthorized")).andExpect(status().isForbidden());
   write("advisor","/api/applications/"+application1,Map.of("full_name","Changed")).andExpect(status().isForbidden());
-  write("advisor","/api/applications/"+application1+"/invitations",Map.of("email","referee@example.test")).andExpect(status().isForbidden());
+  write("advisor","/api/applications/"+application2+"/invitations",Map.of("email","referee@example.test")).andExpect(status().isForbidden());
   write("advisor","/api/applications/"+application1+"/reviews",review()).andExpect(status().isForbidden());
  }
  @Test void reviewerCanSubmitOnlyTheirAssignedReviewWithoutChangingAdmissionData() throws Exception{

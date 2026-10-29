@@ -22,9 +22,13 @@ Login is locked after five incorrect attempts. Admin can unlock. Recovery requir
 
 ## Invitation increment
 
-A 256-bit random credential is shown once, stored only as a SHA-256 hash with seven-day expiry and an unused flag. GDAS-013 adds plain-text letter submission for an approved REFERENCE account whose email matches the invitation. Expiry and single-use consumption are enforced transactionally. References cannot browse application records. No external messages are sent; attachment upload, email verification/delivery and an invitation-only sign-in experience remain outstanding.
+GDAS-027 lets assigned advisors and ADMIN issue a unique REFERENCE login and 256-bit random authorization code for one application. The code has a BCrypt login hash and SHA-256 invitation hash; plaintext is not persisted. Expiry is capped at seven days and the recommendation deadline. The login opens only the letter workflow; sessions bind to the current invitation hash so resend, expiry and consumption remove access. Legacy email-matched token submission remains supported for older invitations.
+
+RecommendationInvitationService commits credentials and a PENDING attempt before InvitationMailer contacts SMTP. Failed delivery never restores old credentials. Delivery history records PREVIEW (no send), SMTP_ACCEPTED or FAILED; interrupted attempts can remain PENDING with an unconfirmed outcome. SMTP is configurable; local preview is the default. Inbox delivery/bounce tracking, attachment upload and separate email verification are not implemented. See RECOMMENDATION_INVITATIONS.md.
 
 ## Database evolution
+
+GDAS-027 adds recommendation_invitation_details (scoped account, issuer, request and deadline) and invitation_deliveries (attempt, requesting staff, status and timestamps) using CREATE TABLE IF NOT EXISTS. Existing account and invitation records remain intact; issuing a replacement for an unused legacy invitation expires that old token. No plaintext authorization codes or email bodies are stored in delivery records.
 
 GDAS-026 adds application_requests for dated applicant-facing information requests and their staff resolution history. ApplicantDashboardService uses explicit projections for the owner-only dashboard and authorized status summaries. It does not query internal application_reviews or recommendation_letters. ApplicationTerminology supplies the existing canonical state/decision codes and labels for validation and display; see APPLICANT_DASHBOARD.md.
 

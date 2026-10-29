@@ -39,16 +39,34 @@ public class AdmissionsService {
  public synchronized Map<String,Object> authenticate(String name,String pass){
   var u=account(name.toLowerCase(Locale.ROOT));
   if(!(Boolean)u.get("approved")||(Integer)u.get("failures")>=5)throw new BadCredentialsException("Account unavailable");
+  attachInvitationScope(u,true);
   if(!encoder.matches(pass,(String)u.get("password_hash"))){db.update("UPDATE accounts SET failures=failures+1 WHERE id=?",u.get("id"));throw new BadCredentialsException("Account unavailable");}
+  if(u.containsKey("invitation_version")&&!MessageDigest.isEqual(digest(pass).getBytes(StandardCharsets.UTF_8),u.get("invitation_version").toString().getBytes(StandardCharsets.UTF_8)))throw new BadCredentialsException("Account unavailable");
   db.update("UPDATE accounts SET failures=0 WHERE id=?",u.get("id"));return u;
  }
- public Map<String,Object> active(String name){var u=account(name);if(!(Boolean)u.get("approved")||(Integer)u.get("failures")>=5)throw new ResponseStatusException(HttpStatus.FORBIDDEN);return u;}
+ public Map<String,Object> active(String name){var u=account(name);if(!(Boolean)u.get("approved")||(Integer)u.get("failures")>=5)throw new ResponseStatusException(HttpStatus.FORBIDDEN);attachInvitationScope(u,false);return u;}
  public void admin(Map<String,Object> u){if(!"ADMIN".equals(u.get("role")))throw new ResponseStatusException(HttpStatus.FORBIDDEN);}
- public Map<String,Object> publicUser(Map<String,Object> u){var copy=new LinkedHashMap<>(u);for(String s:List.of("password_hash","answer1","answer2"))copy.remove(s);copy.put("approval_status",approvalStatus(u));return copy;}
+ public Map<String,Object> publicUser(Map<String,Object> u){var copy=new LinkedHashMap<>(u);for(String s:List.of("password_hash","answer1","answer2","invitation_version"))copy.remove(s);copy.put("invitation_account",isInvitationAccount(u));copy.put("approval_status",approvalStatus(u));return copy;}
  private String approvalStatus(Map<String,Object> u){
   if(Boolean.TRUE.equals(u.get("approved")))return "APPROVED";
   var decisions=db.queryForList("SELECT decision FROM account_reviews WHERE account_id=? ORDER BY id DESC LIMIT 1",String.class,u.get("id"));
   return !decisions.isEmpty()&&"REJECT".equals(decisions.get(0))?"REJECTED":"PENDING";
+ }
+ private boolean isInvitationAccount(Map<String,Object> u){
+  return db.queryForObject("SELECT COUNT(*) FROM recommendation_invitation_details WHERE reference_account_id=?",Integer.class,u.get("id"))>0;
+ }
+ private void attachInvitationScope(Map<String,Object> u,boolean login){
+  var rows=db.queryForList("SELECT i.id,i.token_hash,i.used,i.expires_at FROM invitations i JOIN recommendation_invitation_details d ON d.invitation_id=i.id WHERE d.reference_account_id=?",u.get("id"));
+  if(rows.isEmpty())return;
+  var invitation=rows.get(0);
+  boolean valid="REFERENCE".equals(u.get("role"))&&!Boolean.TRUE.equals(invitation.get("used"))&&((java.sql.Timestamp)invitation.get("expires_at")).toInstant().isAfter(Instant.now());
+  if(!login){
+   var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+   valid=valid&&authentication!=null&&authentication.getPrincipal() instanceof InvitationPrincipal principal
+    &&principal.username().equals(u.get("username"))&&principal.version().equals(invitation.get("token_hash"));
+  }
+  if(!valid){if(login)throw new BadCredentialsException("Account unavailable");throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Invitation expired, replaced or already submitted. Sign in with the latest invitation.");}
+  u.put("invitation_id",invitation.get("id"));u.put("invitation_version",invitation.get("token_hash"));
  }
  private Map<String,Object> accountForReview(long id){
   var rows=db.queryForList("SELECT * FROM accounts WHERE id=? FOR UPDATE",id);
@@ -81,6 +99,7 @@ public class AdmissionsService {
  public synchronized void recover(Map<String,String> m){
   password(m.get("password"));
   Map<String,Object> u;try{u=account(required(m,"username",80).toLowerCase(Locale.ROOT));}catch(BadCredentialsException e){throw bad("Recovery failed. Contact an administrator.");}
+  if(isInvitationAccount(u))throw bad("Contact the inviting advisor for a new authorization code.");
   boolean ok=(Integer)u.get("recovery_failures")<5 && encoder.matches(m.getOrDefault("answer1","").trim().toLowerCase(Locale.ROOT),(String)u.get("answer1")) && encoder.matches(m.getOrDefault("answer2","").trim().toLowerCase(Locale.ROOT),(String)u.get("answer2"));
   if(!ok){db.update("UPDATE accounts SET recovery_failures=recovery_failures+1 WHERE id=?",u.get("id"));throw bad("Recovery failed. Contact an administrator.");}
   db.update("UPDATE accounts SET password_hash=?,failures=0,recovery_failures=0 WHERE id=?",encoder.encode(m.get("password")),u.get("id"));
@@ -89,10 +108,4 @@ public class AdmissionsService {
   return access.application(id,u);
  }
  public static String digest(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
- @Transactional public String invite(long id,Map<String,Object> u,String email){
-  access.editApplication(id,u);if(email==null||!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||email.length()>200)throw bad("Provide a valid referee email.");
-  byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);String token=Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-  db.update("INSERT INTO invitations(application_id,email,token_hash,expires_at) VALUES(?,?,?,?)",id,email,digest(token),java.sql.Timestamp.valueOf(LocalDateTime.now().plusDays(7)));
-  db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Recommendation invitation created for "+email+". Local simulation: email not sent.");return token;
- }
 }

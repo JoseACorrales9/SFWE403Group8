@@ -1,3 +1,13 @@
+# GDAS-027 verification (2026-10-28)
+
+- Windows PowerShell, JDK 24 with Java 17 release target, Maven 3.9.11.
+- `mvn -o -B verify`: passed; 45 tests, 0 failures, 0 errors, 0 skipped; executable JAR packaged. Output captured in `target/gdas-027-verification.log`.
+- Nine new RecommendationInvitationTests cover issuance, unique scoped credentials, expiry/deadlines, real login, submission, resend/session revocation, delivery states/failures, backend authorization and legacy compatibility. Two InvitationMailerTests cover message construction and safe SMTP failures. All previous approval/RBAC/dashboard tests pass.
+- `node --test src/test/js/dashboard.test.cjs src/test/js/invitations.test.cjs`: 9 passed, 0 failed; includes four invitation UI behavior checks plus five dashboard regressions.
+- JavaScript syntax and `git diff --check`: passed.
+- SMTP behavior uses mocks; no real email was sent. UI checks use a simulated DOM; full browser rendering was not manually verified. Configure SMTP and the public submission origin before testing external delivery.
+- Policy assumptions are documented in RECOMMENDATION_INVITATIONS.md.
+
 # GDAS-026 verification (2026-10-28)
 
 - Windows PowerShell, JDK 24 with Java 17 release target, Maven 3.9.11.
