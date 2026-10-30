@@ -63,9 +63,9 @@ Visit http://localhost:8080 after the log reports the application started.
 2. Sign out and create a student account. Enter two distinct security questions and remember the answers.
 3. Try to sign in before approval: access is denied.
 4. Sign in as admin, open Users, and select Approve on the pending account. Use Reject to deny a request; rejected accounts remain unable to sign in. Decision history shows the administrator and timestamp for each decision.
-5. Sign in as the student. Start an application from Programs, then Edit draft, enter information, and Save draft.
+5. Sign in as the student. Choose **Apply to this program** from Programs. The application form opens immediately; Save draft accepts incomplete information, and an existing draft for the same program opens for continuation instead of creating a duplicate.
 6. Restart the application and sign in again: the draft remains.
-7. As admin or an assigned advisor, open Applications > Recommendation invitations. Enter a fictional recommender email, request details and deadline. The default preview mode shows the email once without sending it. Sign out, open its submission link, and sign in with the generated login name and authorization code to submit the letter. Configure SMTP to send real invitations; see below.
+7. As admin or an assigned advisor, open Applications > Recommendation invitations. Enter a fictional recommender name (optional), email, request details and deadline. The default preview mode shows the email once without sending it. Sign out, open its submission link, and sign in with the generated login name and authorization code to submit the letter. Configure SMTP to send real invitations; see below.
 8. Test lockout using five incorrect login attempts. Admin can reset the lockout under Manage user.
 
 ## Source layout
@@ -123,3 +123,16 @@ ADMIN and assigned ADVISOR accounts issue and resend recommendation invitations.
 Email includes the submission link, login name, authorization code, applicant/program, request details and deadline. Delivery history distinguishes a preview, pending outcome, SMTP acceptance and failure. The default `GDAS_MAIL_MODE=preview` sends no email; set `GDAS_MAIL_MODE=smtp` and the SMTP/public URL configuration in [docs/RECOMMENDATION_INVITATIONS.md](docs/RECOMMENDATION_INVITATIONS.md) for delivery. Mail-server acceptance does not confirm inbox delivery.
 
 Run all UI behavior checks with `node --test src/test/js/dashboard.test.cjs src/test/js/invitations.test.cjs`. Java integration tests run with `mvn verify`.
+
+
+## Application filtering and reports
+
+Authorized users can use **Filter applications** to filter the records they are permitted to view by degree program, applicant name, gender, legal residence, campus, term, status and decision. Student results remain limited to the signed-in student's own applications; advisor and reviewer results remain limited to their assignments.
+
+Administrators can generate online application reports. Reports support Current Applicants and Status modes and can be downloaded as CSV from the report screen. CSV output uses quoted fields and guards against spreadsheet formula injection.
+
+## Recommendation letter files
+
+A recommender using a current system-issued invitation can either type a letter or upload a PDF, DOC or DOCX file up to 10 MB. Authorized administrators, assigned advisors and assigned reviewers can download submitted files from the application's Recommendation letters view. The invitation is consumed after successful typed or file submission.
+
+The new file upload, application filtering and detailed CSV report additions have not yet been verified by the current automated test suite or full browser acceptance testing. See `docs/MVP1_MVP2_IMPLEMENTATION_AUDIT.md` and re-run the test steps before marking the corresponding Jira stories Done.

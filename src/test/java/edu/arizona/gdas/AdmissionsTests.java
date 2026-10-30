@@ -7,6 +7,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.authentication.BadCredentialsException;
 import java.util.*;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -112,5 +114,72 @@ class AdmissionsTests {
   assertEquals(1,reviewCount());assertEquals(true,s.account("alice").get("approved"));
   mvc.perform(post(path).with(user("admin")).with(csrf()).contentType("application/json").content(profile.replace("true","false"))).andExpect(status().isOk());
   assertEquals(2,reviewCount());assertEquals("REJECTED",s.publicUser(s.account("alice")).get("approval_status"));
+ }
+
+ @Test void applicationCreationReturnsExistingDraftInsteadOfCreatingDuplicates() throws Exception {
+  create("alice");enable("alice");
+  long program=s.database().queryForObject("SELECT MIN(id) FROM programs",Long.class);
+  String request="{\"program_id\":\""+program+"\"}";
+  mvc.perform(post("/api/applications").with(user("alice")).with(csrf()).contentType("application/json").content(request))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.existing").value(false)).andExpect(jsonPath("$.id").isNotEmpty());
+  mvc.perform(post("/api/applications").with(user("alice")).with(csrf()).contentType("application/json").content(request))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.existing").value(true)).andExpect(jsonPath("$.id").isNotEmpty());
+  assertEquals(1,s.database().queryForObject("SELECT COUNT(*) FROM applications WHERE account_id=? AND program_id=?",
+      Integer.class,accountId("alice"),program));
+  s.database().update("UPDATE applications SET decision='ADMIT' WHERE account_id=? AND program_id=?",accountId("alice"),program);
+  mvc.perform(post("/api/applications").with(user("alice")).with(csrf()).contentType("application/json").content(request))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.existing").value(false));
+  assertEquals(2,s.database().queryForObject("SELECT COUNT(*) FROM applications WHERE account_id=? AND program_id=?",
+      Integer.class,accountId("alice"),program));
+ }
+
+ @Test void incompleteDraftsSaveButSubmissionShowsAllErrorsTogether() throws Exception {
+  create("alice");enable("alice");
+  long program=s.database().queryForObject("SELECT MIN(id) FROM programs",Long.class);
+  s.database().update("UPDATE programs SET deadline=? WHERE id=?",java.sql.Date.valueOf(LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(2)),program);
+  mvc.perform(post("/api/applications").with(user("alice")).with(csrf()).contentType("application/json")
+      .content("{\"program_id\":\""+program+"\"}")).andExpect(status().isOk());
+  long id=s.database().queryForObject("SELECT MAX(id) FROM applications",Long.class);
+  mvc.perform(post("/api/applications/"+id).with(user("alice")).with(csrf()).contentType("application/json")
+      .content("{\"full_name\":\"Alice\"}")).andExpect(status().isOk());
+  mvc.perform(post("/api/applications/"+id+"/submit").with(user("alice")).with(csrf()).contentType("application/json")
+      .content("{}")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.length()").value(7));
+  assertEquals("IN_PROCESS",s.database().queryForObject("SELECT status FROM applications WHERE id=?",String.class,id));
+  assertNull(s.database().queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,id));
+ }
+
+ @Test void submissionSavesCurrentFieldsAndTransitionsAtomicallyWithoutDraftSave() throws Exception {
+  create("alice");enable("alice");create("bob");enable("bob");
+  long program=s.database().queryForObject("SELECT MIN(id) FROM programs",Long.class);
+  s.database().update("UPDATE programs SET deadline=? WHERE id=?",java.sql.Date.valueOf(LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(2)),program);
+  s.database().update("INSERT INTO applications(account_id,program_id) VALUES(?,?)",accountId("alice"),program);
+  long id=s.database().queryForObject("SELECT MAX(id) FROM applications WHERE account_id=?",Long.class,accountId("alice"));
+  String application="{\"full_name\":\"Alice Applicant\",\"email\":\"alice@example.test\",\"mailing_address\":\"123 Main Street\",\"phone\":\"555-0100\",\"degree\":\"Bachelor of Science\",\"university\":\"University of Arizona\",\"statement\":\"<script>alert(1)</script>\",\"references\":\"Dr One\\nDr Two\\nDr Three\"}";
+  String longInvalidEmail="a".repeat(1900)+"@"+"b".repeat(1999);
+  mvc.perform(post("/api/applications/"+id+"/submit").with(user("alice")).with(csrf()).contentType("application/json")
+      .content(application.replace("alice@example.test",longInvalidEmail)))
+      .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0]").value("Email must be a valid email address."));
+  assertEquals("IN_PROCESS",s.database().queryForObject("SELECT status FROM applications WHERE id=?",String.class,id));
+  mvc.perform(post("/api/applications/"+id+"/submit").with(user("bob")).with(csrf()).contentType("application/json").content(application))
+      .andExpect(status().isForbidden());
+  mvc.perform(post("/api/applications/"+id+"/submit").with(user("alice")).with(csrf()).contentType("application/json").content(application))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.application_id").value(id))
+      .andExpect(jsonPath("$.status").value("SUBMITTED")).andExpect(jsonPath("$.program_name").isNotEmpty())
+      .andExpect(jsonPath("$.submitted_at").isNotEmpty());
+  assertEquals("SUBMITTED",s.database().queryForObject("SELECT status FROM applications WHERE id=?",String.class,id));
+  assertNotNull(s.database().queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,id));
+  assertTrue(s.database().queryForObject("SELECT details FROM applications WHERE id=?",String.class,id).contains("<script>"));
+  mvc.perform(post("/api/applications/"+id+"/submit").with(user("alice")).with(csrf()).contentType("application/json").content(application))
+      .andExpect(status().isBadRequest());
+ }
+
+ @Test void assignmentTypeCannotInjectSqlIdentifiers() throws Exception {
+  create("alice");enable("alice");
+  int before=s.database().queryForObject("SELECT COUNT(*) FROM program_advisors",Integer.class);
+  mvc.perform(post("/api/assignments").with(user("admin")).with(csrf()).contentType("application/json")
+      .content("{\"type\":\"ADVISOR; DROP TABLE programs\",\"assigned\":\"false\",\"account_id\":\""+accountId("alice")+"\",\"resource_id\":\"1\"}"))
+      .andExpect(status().isBadRequest());
+  assertEquals(before,s.database().queryForObject("SELECT COUNT(*) FROM program_advisors",Integer.class));
+  assertEquals(3,s.database().queryForObject("SELECT COUNT(*) FROM programs",Integer.class));
  }
 }
