@@ -155,6 +155,11 @@ class AdmissionsTests {
   s.database().update("INSERT INTO applications(account_id,program_id) VALUES(?,?)",accountId("alice"),program);
   long id=s.database().queryForObject("SELECT MAX(id) FROM applications WHERE account_id=?",Long.class,accountId("alice"));
   String application="{\"full_name\":\"Alice Applicant\",\"email\":\"alice@example.test\",\"mailing_address\":\"123 Main Street\",\"phone\":\"555-0100\",\"degree\":\"Bachelor of Science\",\"university\":\"University of Arizona\",\"statement\":\"<script>alert(1)</script>\",\"references\":\"Dr One\\nDr Two\\nDr Three\"}";
+  String longInvalidEmail="a".repeat(1900)+"@"+"b".repeat(1999);
+  mvc.perform(post("/api/applications/"+id+"/submit").with(user("alice")).with(csrf()).contentType("application/json")
+      .content(application.replace("alice@example.test",longInvalidEmail)))
+      .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[0]").value("Email must be a valid email address."));
+  assertEquals("IN_PROCESS",s.database().queryForObject("SELECT status FROM applications WHERE id=?",String.class,id));
   mvc.perform(post("/api/applications/"+id+"/submit").with(user("bob")).with(csrf()).contentType("application/json").content(application))
       .andExpect(status().isForbidden());
   mvc.perform(post("/api/applications/"+id+"/submit").with(user("alice")).with(csrf()).contentType("application/json").content(application))

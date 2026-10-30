@@ -11,6 +11,12 @@ class Element {
     this.dataset={};this.className='';this.classList={add:()=>{},toggle:()=>{},remove:()=>{}};
   }
   append(...children) { for(const child of children){child.parent=this;this.children.push(child);} }
+  after(...elements) {
+    if(!this.parent)return;
+    const siblings=this.parent.children;
+    let index=siblings.indexOf(this)+1;
+    for(const element of elements){element.parent=this.parent;siblings.splice(index++,0,element);}
+  }
   prepend(child) { child.parent=this;this.children.unshift(child); }
   replaceChildren(...children) { this.children=[];this.append(...children); }
   set innerHTML(value) { this._html=value;this.children=[]; }
@@ -164,6 +170,17 @@ test('required indicators and submission validation cover all backend-required f
   assert.equal(errors.length,8);
   assert.ok(errors.some(error=>error.field==='email'&&error.message.includes('valid email')));
   assert.ok(errors.some(error=>error.field==='references'&&error.message.includes('three references')));
+});
+
+test('email validation handles long malformed values and preserves valid addresses',async()=>{
+  const page=await browser('STUDENT',[]);
+  const result=page.run(`
+    const invalid=applicationErrors({email:'a'.repeat(50000)+'@'+'b'.repeat(50000)});
+    const valid=applicationErrors({email:'applicant+test@example.test'});
+    ({invalid:invalid.some(error=>error.field==='email'),valid:!valid.some(error=>error.field==='email')});
+  `);
+  assert.equal(result.invalid,true);
+  assert.equal(result.valid,true);
 });
 
 test('submission errors are associated with fields and focus the first invalid control',async()=>{

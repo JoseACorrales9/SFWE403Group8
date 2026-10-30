@@ -26,7 +26,7 @@ public class AdmissionsService {
   String user=required(m,"username",80).toLowerCase(Locale.ROOT);
   if(!user.matches("[a-z0-9._-]{3,80}"))throw bad("Username must contain 3–80 letters, digits, dots, underscores or hyphens.");
   password(m.get("password")); String email=required(m,"email",200);
-  if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad("Provide a valid email.");
+  if(!EmailAddressValidator.isValid(email))throw bad("Provide a valid email.");
   String q1=required(m,"question1",200),q2=required(m,"question2",200);
   if(q1.equalsIgnoreCase(q2))throw bad("Choose two different security questions.");
   db.update("INSERT INTO accounts(username,password_hash,first_name,last_name,email,phone,net_id,question1,answer1,question2,answer2,role) VALUES(?,?,?,?,?,?,?,?,?,?,?,'STUDENT')",user,encoder.encode(m.get("password")),required(m,"first_name",100),required(m,"last_name",100),email,required(m,"phone",40),m.getOrDefault("net_id",""),q1,encoder.encode(required(m,"answer1",72).toLowerCase(Locale.ROOT)),q2,encoder.encode(required(m,"answer2",72).toLowerCase(Locale.ROOT)));

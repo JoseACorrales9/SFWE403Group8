@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,7 +28,6 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/applications")
 public class ApplicationSubmissionController {
     private static final ZoneId ARIZONA_ZONE = ZoneId.of("America/Phoenix");
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
     private record RequiredField(String key, String label) {}
     private static final List<RequiredField> REQUIRED_FIELDS = List.of(
         new RequiredField("full_name", "Full name"),
@@ -148,7 +146,7 @@ public class ApplicationSubmissionController {
             }
         }
         Object email = fields.get("email");
-        if (email instanceof String text && !text.isBlank() && !EMAIL_PATTERN.matcher(text).matches()) {
+        if (email instanceof String text && !text.isBlank() && !EmailAddressValidator.isValid(text)) {
             errors.add("Email must be a valid email address.");
         }
         Object references = fields.get("references");

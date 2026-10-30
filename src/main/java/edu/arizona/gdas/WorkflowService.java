@@ -21,7 +21,7 @@ public class WorkflowService {
   access.requireRole(actor,"STUDENT","APPLICANT");
   if(!Set.of("first_name","last_name","email","phone","net_id").containsAll(input.keySet()))throw bad("Only your contact information can be changed here.");
   String email=required(input,"email",200);
-  if(!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw bad("Provide a valid email.");
+  if(!EmailAddressValidator.isValid(email))throw bad("Provide a valid email.");
   String netId=Objects.toString(input.get("net_id"),"").trim();if(netId.length()>80)throw bad("NetID is too long.");
   db.update("UPDATE accounts SET first_name=?,last_name=?,email=?,phone=?,net_id=? WHERE id=?",required(input,"first_name",100),required(input,"last_name",100),email,required(input,"phone",40),netId,actor.get("id"));
  }

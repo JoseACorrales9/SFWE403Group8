@@ -122,8 +122,8 @@ public class AccessControl {
     String type = required(input, "type", 20), enabled = required(input, "assigned", 5);
     if (!List.of("ADVISOR", "REVIEWER").contains(type) || !List.of("true", "false").contains(enabled))
       throw bad("Invalid assignment type or assigned flag.");
-    long accountId = Long.parseLong(required(input, "account_id", 20)),
-        resourceId = Long.parseLong(required(input, "resource_id", 20));
+    long accountId = Long.parseLong(required(input, "account_id", 20));
+    long resourceId = Long.parseLong(required(input, "resource_id", 20));
     var target = row("SELECT * FROM accounts WHERE id=? FOR UPDATE", accountId);
     boolean advisor = "ADVISOR".equals(type);
     if (advisor) {
