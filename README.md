@@ -123,3 +123,16 @@ ADMIN and assigned ADVISOR accounts issue and resend recommendation invitations.
 Email includes the submission link, login name, authorization code, applicant/program, request details and deadline. Delivery history distinguishes a preview, pending outcome, SMTP acceptance and failure. The default `GDAS_MAIL_MODE=preview` sends no email; set `GDAS_MAIL_MODE=smtp` and the SMTP/public URL configuration in [docs/RECOMMENDATION_INVITATIONS.md](docs/RECOMMENDATION_INVITATIONS.md) for delivery. Mail-server acceptance does not confirm inbox delivery.
 
 Run all UI behavior checks with `node --test src/test/js/dashboard.test.cjs src/test/js/invitations.test.cjs`. Java integration tests run with `mvn verify`.
+
+
+## Application filtering and reports
+
+Authorized users can use **Filter applications** to filter the records they are permitted to view by degree program, applicant name, gender, legal residence, campus, term, status and decision. Student results remain limited to the signed-in student's own applications; advisor and reviewer results remain limited to their assignments.
+
+Administrators can generate online application reports. Reports support Current Applicants and Status modes and can be downloaded as CSV from the report screen. CSV output uses quoted fields and guards against spreadsheet formula injection.
+
+## Recommendation letter files
+
+A recommender using a current system-issued invitation can either type a letter or upload a PDF, DOC or DOCX file up to 10 MB. Authorized administrators, assigned advisors and assigned reviewers can download submitted files from the application's Recommendation letters view. The invitation is consumed after successful typed or file submission.
+
+The new file upload, application filtering and detailed CSV report additions have not yet been verified by the current automated test suite or full browser acceptance testing. See `docs/MVP1_MVP2_IMPLEMENTATION_AUDIT.md` and re-run the test steps before marking the corresponding Jira stories Done.

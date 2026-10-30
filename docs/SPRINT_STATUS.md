@@ -68,3 +68,23 @@ GDAS-009 acceptance criteria were supplied for this increment:
 3. Confirm the GDAS-013 proposed permission matrix and status/decision vocabulary in RBAC.md.
 4. Validate invitation email delivery with the team's SMTP configuration, confirm invitation policy assumptions and implement recommendation attachments if required by their separate story.
 5. Add validated student submission, confirm lifecycle transition rules and collect Jira evidence.
+
+
+## MVP 1 / MVP 2 scope audit update (2026-10-29)
+
+The uploaded source package was reviewed against the feature list used for the MVP 1 / MVP 2 demonstration plan. The following incremental functionality has been added to the source in this update:
+
+- Application filtering (ConOps 9.1.11): filters authorized application records by degree program, applicant name, applicant gender, legal residence, campus, term, status and decision. The result set is restricted by the signed-in user's existing role/ownership/assignment permissions.
+- Application reports (ConOps 9.1.12): adds online detailed reports and CSV export, with Current Applicants and Status report modes and the supported application filters. Reports are administrator-only; application filtering remains scoped to each user's role and assignments.
+- Recommendation file upload (ConOps 9.1.13): reference invitees can type a letter or upload PDF/DOC/DOCX up to 10 MB. Authorized staff can download an uploaded file.
+
+This update has not yet been run through the Java/Maven test suite or full browser acceptance testing. The prior results in TEST_RESULTS.md describe the earlier source snapshot and must not be treated as verification of these new changes.
+
+Still outstanding or requiring confirmation:
+- Student final submission and required-field validation are not implemented; the current student application workflow saves drafts.
+- Student supporting-document uploads (transcripts, CV/resume, English proficiency evidence) and payment simulation are not implemented by this increment.
+- Actual SMTP delivery requires team-provided SMTP credentials and a publicly reachable HTTPS deployment; local preview mode is not email delivery.
+- The ConOps decision terminology differs from the codes currently used by the application (`ADMIT` vs. `RECOMMEND`, and the presence of `UNDECIDED`). The current implementation preserves the existing code vocabulary pending team/instructor confirmation.
+- The full Jira issue descriptions and acceptance criteria were not included in this source package. Confirm each Jira story's release assignment and acceptance criteria before marking it Done.
+
+No Jira statuses or remote GitHub branches were changed by this local source update.

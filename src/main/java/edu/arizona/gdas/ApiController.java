@@ -12,8 +12,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import static edu.arizona.gdas.AdmissionsService.*;
 @RestController @RequestMapping("/api")
 public class ApiController {
- final AdmissionsService s;final JdbcTemplate db;final ObjectMapper json;final AccessControl access;
- public ApiController(AdmissionsService s,JdbcTemplate db,ObjectMapper json,AccessControl access){this.s=s;this.db=db;this.json=json;this.access=access;}
+ final AdmissionsService s;final JdbcTemplate db;final ObjectMapper json;final AccessControl access;final ApplicationSearchService applicationSearch;
+ public ApiController(AdmissionsService s,JdbcTemplate db,ObjectMapper json,AccessControl access,ApplicationSearchService applicationSearch){this.s=s;this.db=db;this.json=json;this.access=access;this.applicationSearch=applicationSearch;}
  Map<String,Object> user(Principal p){return s.active(p.getName());}
  @GetMapping("/csrf") Map<String,String> csrf(CsrfToken t){return Map.of("token",t.getToken(),"header",t.getHeaderName());}
  @PostMapping("/register") void register(@RequestBody Map<String,String> m){s.register(m);}
@@ -49,6 +49,7 @@ public class ApiController {
   else {args.add(Long.parseLong(m.get("id")));if(db.update("UPDATE programs SET name=?,level=?,college=?,description=?,campus=?,term=?,requirements=?,deadline=?,fee=?,questions=?,contact=? WHERE id=?",args.toArray())==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);}
  }
  @GetMapping("/applications") List<Map<String,Object>> applications(Principal p){return access.applications(user(p));}
+ @GetMapping("/applications/search") List<Map<String,Object>> searchApplications(Principal p,@RequestParam Map<String,String> filters){return applicationSearch.search(user(p),filters);}
  @GetMapping("/applications/{id}") Map<String,Object> application(Principal p,@PathVariable long id){return s.application(id,user(p));}
  @PostMapping("/applications") @Transactional void createApplication(Principal p,@RequestBody Map<String,String> m){
   var u=user(p);access.requireRole(u,"STUDENT","APPLICANT");

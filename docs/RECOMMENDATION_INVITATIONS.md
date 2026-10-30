@@ -58,6 +58,8 @@ Attempts retain the requesting staff ID, creation time and completion time. Prov
 | `POST /api/applications/{id}/invitations/{invitationId}/resend` | Same authorization; optional replacement `instructions` and `deadline` |
 | `GET /api/reference/invitation` | Generated invitation session; only its request details |
 | `POST /api/reference/letters` | Generated invitation session with `body` only; legacy accounts use `token` and `body` |
+| `POST /api/reference/letters/upload` | Current generated invitation session; multipart `file` field with PDF/DOC/DOCX, max 10 MB |
+| `GET /api/applications/{id}/letters/{letterId}/download` | ADMIN or assigned ADVISOR/REVIEWER; downloads an uploaded file after application-scope authorization |
 
 All mutations require CSRF. Issuance/resend lock the application and reject final decisions; resend/submission lock the invitation to prevent code reuse races. Internal reviewer comments and other applicants' records are not exposed to reference accounts.
 
@@ -68,10 +70,15 @@ All mutations require CSRF. Issuance/resend lock the application and reject fina
 3. The deadline is advisor-entered and independent of the program deadline. Seven days is the maximum code lifetime, including after resend; confirm the desired policy and time zone.
 4. One invitation is retained per application and normalized email. Resend preserves its login, replaces the code and may change request details/deadline. Submitted letters cannot be edited or replaced.
 5. Final admission decisions prevent new invitations/resends. Already-issued invitations remain usable until consumed or expired. Confirm whether a final decision should also revoke them.
-6. Delivery tracking covers local submission outcomes, not inbox receipt. Automatic retries, provider callbacks, attachments and template administration require separate work.
+6. Delivery tracking covers local submission outcomes, not inbox receipt. Automatic retries, provider callbacks and template administration require separate work. A recommender can now either type a letter or upload a PDF, DOC, or DOCX file (maximum 10 MB); uploaded files are stored as application-scoped attachments and can be downloaded by authorized administrators, assigned advisors, and assigned reviewers. This upload path is available to current system-issued invitation accounts.
 
 ## Verification
 
 `RecommendationInvitationTests` verifies all four acceptance criteria, actual sign-in and session revocation, one-application scope, transaction boundaries during mail failure, hashed storage, legacy replacement, assignment/role denials, invalid inputs, final decisions and CSRF. `InvitationMailerTests` verifies SMTP message construction and safe failure reporting with a mock sender. `invitations.test.cjs` checks staff forms, preview escaping, resend history, invitation login and scoped letter submission using a simulated DOM.
 
 Real SMTP/inbox delivery and full browser rendering have not been exercised. See TEST_RESULTS.md for the recorded automated results.
+
+
+## File upload increment
+
+Recommendation letters can be submitted as text or as a PDF/DOC/DOCX attachment. The database stores the file bytes and safe metadata in `recommendation_letter_attachments`; the reference invitation is consumed in the same transaction as the letter and attachment. File extension, content type, signature, and 10 MB size limit are checked. Full browser rendering and the new upload/download path still require manual and automated verification.

@@ -67,3 +67,11 @@ CREATE TABLE IF NOT EXISTS invitation_deliveries (
  status VARCHAR(20) NOT NULL CHECK (status IN ('PENDING','PREVIEW','SMTP_ACCEPTED','FAILED')),
  error_code VARCHAR(40), created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  completed_at TIMESTAMP);
+
+CREATE TABLE IF NOT EXISTS recommendation_letter_attachments (
+ recommendation_letter_id BIGINT PRIMARY KEY REFERENCES recommendation_letters(id),
+ file_name VARCHAR(255) NOT NULL,
+ content_type VARCHAR(100) NOT NULL,
+ file_size BIGINT NOT NULL,
+ file_data BLOB NOT NULL,
+ created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);

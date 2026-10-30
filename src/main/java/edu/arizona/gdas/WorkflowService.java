@@ -10,7 +10,8 @@ import static edu.arizona.gdas.AdmissionsService.*;
 public class WorkflowService {
  private final JdbcTemplate db;
  private final AccessControl access;
- public WorkflowService(JdbcTemplate db,AccessControl access){this.db=db;this.access=access;}
+ private final ApplicationSearchService applicationSearch;
+ public WorkflowService(JdbcTemplate db,AccessControl access,ApplicationSearchService applicationSearch){this.db=db;this.access=access;this.applicationSearch=applicationSearch;}
 
  @Transactional public void profile(Map<String,Object> actor,Map<String,String> input){
   access.requireRole(actor,"STUDENT","APPLICANT");
@@ -56,6 +57,49 @@ public class WorkflowService {
  }
  public List<Map<String,Object>> reports(Map<String,Object> actor){
   access.requireRole(actor,"ADMIN");
-  return db.queryForList("SELECT p.id AS program_id,p.name,a.status,a.decision,COUNT(a.id) AS application_count FROM programs p LEFT JOIN applications a ON a.program_id=p.id GROUP BY p.id,p.name,a.status,a.decision ORDER BY p.name,a.status,a.decision");
+  Map<String,Map<String,Object>> grouped = new LinkedHashMap<>();
+  for (Map<String,Object> application : applicationSearch.search(actor, Map.of())) {
+   String key = application.get("program_id") + "|" + application.get("status") + "|" + application.get("decision");
+   Map<String,Object> row = grouped.computeIfAbsent(key, ignored -> {
+    Map<String,Object> value = new LinkedHashMap<>();
+    value.put("program_id", application.get("program_id"));
+    value.put("name", application.get("program_name"));
+    value.put("status", application.get("status"));
+    value.put("decision", application.get("decision"));
+    value.put("application_count", 0L);
+    return value;
+   });
+   row.put("application_count", ((Number) row.get("application_count")).longValue() + 1L);
+  }
+  return new ArrayList<>(grouped.values());
+ }
+
+ public List<Map<String,Object>> applicationReport(Map<String,Object> actor, Map<String,String> filters){
+  access.requireRole(actor,"ADMIN");
+  String reportType=Objects.toString(filters.get("report_type"),"STATUS");
+  if(!List.of("CURRENT","STATUS").contains(reportType))throw bad("Choose CURRENT or STATUS for the report type.");
+  List<Map<String,Object>> rows=applicationSearch.search(actor, filters);
+  if("CURRENT".equals(reportType))rows.removeIf(row->"IN_PROCESS".equals(row.get("status")));
+  return rows;
+ }
+
+ public String applicationReportCsv(Map<String,Object> actor, Map<String,String> filters){
+  List<Map<String,Object>> rows = applicationReport(actor, filters);
+  List<String> columns = List.of("id","applicant_name","program_name","gender","residence","campus","term","status","decision","updated_at","submitted_at");
+  StringBuilder csv = new StringBuilder(String.join(",", columns)).append("\r\n");
+  for (Map<String,Object> row : rows){
+   for (int i=0;i<columns.size();i++){
+    if(i>0)csv.append(',');
+    csv.append(csvCell(row.get(columns.get(i))));
+   }
+   csv.append("\r\n");
+  }
+  return csv.toString();
+ }
+
+ private static String csvCell(Object value){
+  String text = Objects.toString(value, "");
+  if (text.matches("^[\\s]*[=+@-].*")) text = "'" + text;
+  return "\"" + text.replace("\"", "\"\"") + "\"";
  }
 }

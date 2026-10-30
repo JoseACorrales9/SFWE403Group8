@@ -24,7 +24,7 @@ Login is locked after five incorrect attempts. Admin can unlock. Recovery requir
 
 GDAS-027 lets assigned advisors and ADMIN issue a unique REFERENCE login and 256-bit random authorization code for one application. The code has a BCrypt login hash and SHA-256 invitation hash; plaintext is not persisted. Expiry is capped at seven days and the recommendation deadline. The login opens only the letter workflow; sessions bind to the current invitation hash so resend, expiry and consumption remove access. Legacy email-matched token submission remains supported for older invitations.
 
-RecommendationInvitationService commits credentials and a PENDING attempt before InvitationMailer contacts SMTP. Failed delivery never restores old credentials. Delivery history records PREVIEW (no send), SMTP_ACCEPTED or FAILED; interrupted attempts can remain PENDING with an unconfirmed outcome. SMTP is configurable; local preview is the default. Inbox delivery/bounce tracking, attachment upload and separate email verification are not implemented. See RECOMMENDATION_INVITATIONS.md.
+RecommendationInvitationService commits credentials and a PENDING attempt before InvitationMailer contacts SMTP. Failed delivery never restores old credentials. Delivery history records PREVIEW (no send), SMTP_ACCEPTED or FAILED; interrupted attempts can remain PENDING with an unconfirmed outcome. SMTP is configurable; local preview is the default. Recommendation-letter file upload now supports PDF, DOC and DOCX files up to 10 MB, with application-scoped downloads for authorized staff. Inbox delivery/bounce tracking and separate email verification are not implemented. See RECOMMENDATION_INVITATIONS.md.
 
 ## Database evolution
 

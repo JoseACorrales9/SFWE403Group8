@@ -1,3 +1,7 @@
+# Verification status after 2026-10-29 MVP scope update
+
+The results below are historical results from earlier source snapshots. Application filtering, detailed CSV reports, and recommendation-letter file upload/download were added after those runs. Those additions have not yet been tested. Re-run `mvn clean verify`, the Node tests, and manual browser checks before using these results as evidence for the updated package.
+
 # GDAS-027 verification (2026-10-28)
 
 - Windows PowerShell, JDK 24 with Java 17 release target, Maven 3.9.11.
