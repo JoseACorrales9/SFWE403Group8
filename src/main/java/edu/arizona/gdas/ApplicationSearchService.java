@@ -1,6 +1,7 @@
 package edu.arizona.gdas;
 
 import java.util.*;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -8,6 +9,13 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class ApplicationSearchService {
+    private static final String PROGRAM_NAME = "program_name";
+    private static final String CAMPUS = "campus";
+    private static final String RESIDENCE = "residence";
+    private static final String GENDER = "gender";
+    private static final String STATUS = "status";
+    private static final String DECISION = "decision";
+
     private final JdbcTemplate db;
     private final AccessControl access;
     private final ObjectMapper json;
@@ -23,7 +31,7 @@ public class ApplicationSearchService {
         for (Map<String, Object> application : access.applications(actor)) {
             long id = ((Number) application.get("id")).longValue();
             Map<String, Object> context = db.queryForMap(
-                "SELECT p.name AS program_name,p.campus,p.term,a.first_name,a.last_name "
+                "SELECT p.name AS program_name,p.campus,p.term,a.first_name,a.last_name,a.email "
                     + "FROM applications x JOIN programs p ON p.id=x.program_id "
                     + "JOIN accounts a ON a.id=x.account_id WHERE x.id=?", id);
             Map<String, Object> details = details(application.get("details"));
@@ -34,12 +42,13 @@ public class ApplicationSearchService {
 
             Map<String, Object> result = new LinkedHashMap<>(application);
             result.remove("details");
-            result.put("program_name", context.get("program_name"));
-            result.put("campus", context.get("campus"));
+            result.put(PROGRAM_NAME, context.get(PROGRAM_NAME));
+            result.put(CAMPUS, context.get(CAMPUS));
+            result.put("email", context.get("email"));
             result.put("term", context.get("term"));
             result.put("applicant_name", applicantName);
-            result.put("gender", value(details.get("gender")));
-            result.put("residence", firstValue(details, "residence", "legal_residence_country"));
+            result.put(GENDER, value(details.get(GENDER)));
+            result.put(RESIDENCE, firstValue(details, RESIDENCE, "legal_residence_country"));
 
             if (matches(result, filters)) matches.add(result);
         }
@@ -50,20 +59,20 @@ public class ApplicationSearchService {
         if (!(raw instanceof String text) || text.isBlank()) return Map.of();
         try {
             return json.readValue(text, new TypeReference<Map<String, Object>>() {});
-        } catch (Exception ignored) {
-            return Map.of();
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Stored application details are not valid JSON.", e);
         }
     }
 
     private boolean matches(Map<String, Object> row, Map<String, String> filters) {
-        return contains(row.get("program_name"), filters.get("program"))
+        return contains(row.get(PROGRAM_NAME), filters.get("program"))
             && contains(row.get("applicant_name"), filters.get("applicant"))
-            && exact(row.get("gender"), filters.get("gender"))
-            && contains(row.get("residence"), filters.get("residence"))
-            && exact(row.get("campus"), filters.get("campus"))
+            && exact(row.get(GENDER), filters.get(GENDER))
+            && contains(row.get(RESIDENCE), filters.get(RESIDENCE))
+            && exact(row.get(CAMPUS), filters.get(CAMPUS))
             && contains(row.get("term"), filters.get("term"))
-            && exact(row.get("status"), filters.get("status"))
-            && exact(row.get("decision"), filters.get("decision"));
+            && exact(row.get(STATUS), filters.get(STATUS))
+            && exact(row.get(DECISION), filters.get(DECISION));
     }
 
     private static boolean contains(Object candidate, String filter) {

@@ -63,9 +63,9 @@ Visit http://localhost:8080 after the log reports the application started.
 2. Sign out and create a student account. Enter two distinct security questions and remember the answers.
 3. Try to sign in before approval: access is denied.
 4. Sign in as admin, open Users, and select Approve on the pending account. Use Reject to deny a request; rejected accounts remain unable to sign in. Decision history shows the administrator and timestamp for each decision.
-5. Sign in as the student. Start an application from Programs, then Edit draft, enter information, and Save draft.
+5. Sign in as the student. Choose **Apply to this program** from Programs. The application form opens immediately; Save draft accepts incomplete information, and an existing draft for the same program opens for continuation instead of creating a duplicate.
 6. Restart the application and sign in again: the draft remains.
-7. As admin or an assigned advisor, open Applications > Recommendation invitations. Enter a fictional recommender email, request details and deadline. The default preview mode shows the email once without sending it. Sign out, open its submission link, and sign in with the generated login name and authorization code to submit the letter. Configure SMTP to send real invitations; see below.
+7. As admin or an assigned advisor, open Applications > Recommendation invitations. Enter a fictional recommender name (optional), email, request details and deadline. The default preview mode shows the email once without sending it. Sign out, open its submission link, and sign in with the generated login name and authorization code to submit the letter. Configure SMTP to send real invitations; see below.
 8. Test lockout using five incorrect login attempts. Admin can reset the lockout under Manage user.
 
 ## Source layout

@@ -8,6 +8,10 @@ import static edu.arizona.gdas.AdmissionsService.*;
 
 @Service
 public class WorkflowService {
+ private static final String STATUS = "status";
+ private static final String DECISION = "decision";
+ private static final String PROGRAM_ID = "program_id";
+ private static final String APPLICATION_COUNT = "application_count";
  private final JdbcTemplate db;
  private final AccessControl access;
  private final ApplicationSearchService applicationSearch;
@@ -43,14 +47,14 @@ public class WorkflowService {
  }
  @Transactional public void status(Map<String,Object> actor,long id,Map<String,String> input){
   access.requireRole(actor,"ADMIN");access.application(id,actor);undecided(id);
-  String status=required(input,"status",30);
+  String status=required(input,STATUS,30);
   if(!ApplicationTerminology.STATES.containsKey(status))throw bad("Invalid application status.");
   db.update("UPDATE applications SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,id);
   db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Application status updated to "+ApplicationTerminology.stateLabel(status)+" by "+actor.get("username")+".");
  }
  @Transactional public void decision(Map<String,Object> actor,long id,Map<String,String> input){
   access.requireRole(actor,"ADMIN");access.application(id,actor);undecided(id);
-  String decision=required(input,"decision",30);
+  String decision=required(input,DECISION,30);
   if(!ApplicationTerminology.DECISIONS.containsKey(decision)||"UNDECIDED".equals(decision))throw bad("Invalid final admission decision.");
   db.update("UPDATE applications SET decision=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",decision,id);
   db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Final admission decision: "+ApplicationTerminology.decisionLabel(decision)+". Recorded by "+actor.get("username")+".");
@@ -59,17 +63,17 @@ public class WorkflowService {
   access.requireRole(actor,"ADMIN");
   Map<String,Map<String,Object>> grouped = new LinkedHashMap<>();
   for (Map<String,Object> application : applicationSearch.search(actor, Map.of())) {
-   String key = application.get("program_id") + "|" + application.get("status") + "|" + application.get("decision");
+   String key = application.get(PROGRAM_ID) + "|" + application.get(STATUS) + "|" + application.get(DECISION);
    Map<String,Object> row = grouped.computeIfAbsent(key, ignored -> {
     Map<String,Object> value = new LinkedHashMap<>();
-    value.put("program_id", application.get("program_id"));
+    value.put(PROGRAM_ID, application.get(PROGRAM_ID));
     value.put("name", application.get("program_name"));
-    value.put("status", application.get("status"));
-    value.put("decision", application.get("decision"));
-    value.put("application_count", 0L);
+    value.put(STATUS, application.get(STATUS));
+    value.put(DECISION, application.get(DECISION));
+    value.put(APPLICATION_COUNT, 0L);
     return value;
    });
-   row.put("application_count", ((Number) row.get("application_count")).longValue() + 1L);
+   row.put(APPLICATION_COUNT, ((Number) row.get(APPLICATION_COUNT)).longValue() + 1L);
   }
   return new ArrayList<>(grouped.values());
  }
@@ -79,13 +83,13 @@ public class WorkflowService {
   String reportType=Objects.toString(filters.get("report_type"),"STATUS");
   if(!List.of("CURRENT","STATUS").contains(reportType))throw bad("Choose CURRENT or STATUS for the report type.");
   List<Map<String,Object>> rows=applicationSearch.search(actor, filters);
-  if("CURRENT".equals(reportType))rows.removeIf(row->"IN_PROCESS".equals(row.get("status")));
+  if("CURRENT".equals(reportType))rows.removeIf(row->"IN_PROCESS".equals(row.get(STATUS)));
   return rows;
  }
 
  public String applicationReportCsv(Map<String,Object> actor, Map<String,String> filters){
   List<Map<String,Object>> rows = applicationReport(actor, filters);
-  List<String> columns = List.of("id","applicant_name","program_name","gender","residence","campus","term","status","decision","updated_at","submitted_at");
+  List<String> columns = List.of("id","applicant_name","program_name","gender","residence","campus","term",STATUS,DECISION,"updated_at","submitted_at");
   StringBuilder csv = new StringBuilder(String.join(",", columns)).append("\r\n");
   for (Map<String,Object> row : rows){
    for (int i=0;i<columns.size();i++){

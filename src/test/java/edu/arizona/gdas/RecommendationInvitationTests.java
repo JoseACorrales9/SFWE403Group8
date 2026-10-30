@@ -195,4 +195,24 @@ class RecommendationInvitationTests {
         mvc.perform(post("/api/recover").with(csrf()).contentType("application/json").content(json.writeValueAsString(Map.of("username",invitation.login(),"password","Changed-password-403","answer1","one","answer2","two")))).andExpect(status().isBadRequest());
         login(invitation);
     }
+
+    @Test void recommenderIdentityIsPersistedAndConfidentialLetterMetadataIsStaffOnly() throws Exception {
+        Map<String,String> request=new HashMap<>(input("ref@example.test"));
+        request.put("recommender_name","Dr. Ada Lovelace");
+        var invitation=issued(postAs("advisor",path(aliceApplication),request).andExpect(status().isOk()).andReturn());
+        getAs("advisor",path(aliceApplication)).andExpect(jsonPath("$[0].recommender_name").value("Dr. Ada Lovelace"));
+        var session=login(invitation);
+        mvc.perform(post("/api/reference/letters").session(session).with(csrf()).contentType("application/json")
+                .content("{\"body\":\"<script>confidential()</script>\"}"))
+            .andExpect(status().isOk());
+        getAs("admin","/api/applications/"+aliceApplication+"/letters")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].recommender_name").value("Dr. Ada Lovelace"))
+            .andExpect(jsonPath("$[0].recommender_email").value("ref@example.test"))
+            .andExpect(jsonPath("$[0].applicant_first_name").value("alice"))
+            .andExpect(jsonPath("$[0].program_name").isNotEmpty())
+            .andExpect(jsonPath("$[0].body").value("<script>confidential()</script>"));
+        mvc.perform(get("/api/applications/"+aliceApplication+"/letters").with(user("alice")))
+            .andExpect(status().isForbidden());
+    }
 }

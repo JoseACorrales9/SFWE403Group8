@@ -7,8 +7,8 @@ const path = require('node:path');
 // Behavior checks only; this DOM stand-in does not verify browser layout.
 class Element {
   constructor(tag) { this.tag=tag; this.children=[]; this.textContent=''; this._html=''; }
-  append(child) { this.children.push(child); }
-  replaceChildren() { this.children=[]; }
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children=children; }
   set innerHTML(value) { this._html=value; this.children=[]; }
   get innerHTML() { return this._html; }
   insertAdjacentHTML(_, value) { this._html+=value; }
@@ -104,7 +104,7 @@ test('invited reference sees only its request and submits a body without choosin
   const page=await browser('REFERENCE');
   const output=text(page.nodes['#view']);
   assert.ok(output.includes('Alice Student'));
-  assert.ok(output.includes('Jan 15, 2027'));
+  assert.ok(output.includes('January 15, 2027'));
   assert.ok(output.includes('&lt;img'));
   assert.ok(!output.includes('name="token"'));
   assert.ok(!text(page.nodes['#nav']).includes('Change password'));

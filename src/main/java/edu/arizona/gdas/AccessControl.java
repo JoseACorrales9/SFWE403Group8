@@ -16,6 +16,11 @@ import static edu.arizona.gdas.AdmissionsService.*;
  */
 @Service
 public class AccessControl {
+  private static final String INVITATION_ID = "invitation_id";
+  private static final long MAX_RECOMMENDATION_BYTES = 10L * 1024 * 1024;
+  private static final String PDF_TYPE = "application/pdf";
+  private static final String DOC_TYPE = "application/msword";
+  private static final String DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   private final JdbcTemplate db;
 
   public AccessControl(JdbcTemplate db) {
@@ -121,15 +126,24 @@ public class AccessControl {
         resourceId = Long.parseLong(required(input, "resource_id", 20));
     var target = row("SELECT * FROM accounts WHERE id=? FOR UPDATE", accountId);
     boolean advisor = "ADVISOR".equals(type);
-    row(advisor ? "SELECT id FROM programs WHERE id=?" : "SELECT id FROM applications WHERE id=?", resourceId);
+    if (advisor) {
+      row("SELECT id FROM programs WHERE id=?", resourceId);
+    } else {
+      row("SELECT id FROM applications WHERE id=?", resourceId);
+    }
     if ("true".equals(enabled) && (!type.equals(target.get("role")) || !Boolean.TRUE.equals(target.get("approved"))))
       throw bad("Assign an approved account with the matching role.");
-    // Identifiers are selected only from fixed server-side strings.
-    String table = advisor ? "program_advisors" : "application_reviewers",
-        column = advisor ? "program_id" : "application_id";
-    db.update("DELETE FROM " + table + " WHERE " + column + "=? AND account_id=?", resourceId, accountId);
-    if ("true".equals(enabled))
-      db.update("INSERT INTO " + table + "(" + column + ",account_id) VALUES(?,?)", resourceId, accountId);
+    if (advisor) {
+      db.update("DELETE FROM program_advisors WHERE program_id=? AND account_id=?", resourceId, accountId);
+      if ("true".equals(enabled)) {
+        db.update("INSERT INTO program_advisors(program_id,account_id) VALUES(?,?)", resourceId, accountId);
+      }
+    } else {
+      db.update("DELETE FROM application_reviewers WHERE application_id=? AND account_id=?", resourceId, accountId);
+      if ("true".equals(enabled)) {
+        db.update("INSERT INTO application_reviewers(application_id,account_id) VALUES(?,?)", resourceId, accountId);
+      }
+    }
   }
 
   public List<Map<String, Object>> supportAccounts(Map<String, Object> actor) {
@@ -149,12 +163,12 @@ public class AccessControl {
     requireRole(actor, "REFERENCE");
     String body = required(input, "body", 4000);
     List<Map<String, Object>> invitations;
-    if (actor.containsKey("invitation_id")) {
+    if (actor.containsKey(INVITATION_ID)) {
       if (!Set.of("body").containsAll(input.keySet()))
         throw bad("This login can submit only its invited letter.");
       invitations = db.queryForList(
           "SELECT * FROM invitations WHERE id=? AND token_hash=? AND used=FALSE AND expires_at>CURRENT_TIMESTAMP FOR UPDATE",
-          actor.get("invitation_id"), actor.get("invitation_version"));
+          actor.get(INVITATION_ID), actor.get("invitation_version"));
     } else {
       String token = required(input, "token", 100);
       invitations = db.queryForList(
@@ -176,60 +190,25 @@ public class AccessControl {
   @Transactional
   public void submitLetterUpload(Map<String, Object> actor, MultipartFile file) {
     requireRole(actor, "REFERENCE");
-    if (!actor.containsKey("invitation_id"))
+    if (!actor.containsKey(INVITATION_ID))
       throw new ResponseStatusException(HttpStatus.FORBIDDEN,
           "File uploads require a current system-issued recommendation invitation.");
     if (file == null || file.isEmpty())
       throw bad("Choose a recommendation letter file.");
-    if (file.getSize() > 10L * 1024 * 1024)
+    if (file.getSize() > MAX_RECOMMENDATION_BYTES)
       throw bad("Recommendation letters must be 10 MB or smaller.");
 
-    String original = Objects.toString(file.getOriginalFilename(), "recommendation-letter");
-    original = original.replace('\\', '/');
-    int slash = original.lastIndexOf('/');
-    if (slash >= 0) {
-      original = original.substring(slash + 1);
-    }
-    if (slash >= 0)
-      original = original.substring(slash + 1);
-    String filename = original.replaceAll("[^A-Za-z0-9._ -]", "_").trim();
-    if (filename.isBlank())
-      filename = "recommendation-letter";
-    if (filename.length() > 200)
-      filename = filename.substring(0, 200);
-    String lower = filename.toLowerCase(Locale.ROOT);
-    String contentType;
-    if (lower.endsWith(".pdf"))
-      contentType = "application/pdf";
-    else if (lower.endsWith(".doc"))
-      contentType = "application/msword";
-    else if (lower.endsWith(".docx"))
-      contentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-    else
-      throw bad("Upload a PDF, DOC, or DOCX recommendation letter.");
-
-    byte[] bytes;
-    try {
-      bytes = file.getBytes();
-    } catch (IOException e) {
-      throw bad("The recommendation letter could not be read.");
-    }
-    boolean validSignature = contentType.equals("application/pdf")
-        ? bytes.length >= 5 && new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-")
-        : contentType.equals("application/msword")
-            ? bytes.length >= 8 && (bytes[0] & 255) == 0xD0 && (bytes[1] & 255) == 0xCF && (bytes[2] & 255) == 0x11
-                && (bytes[3] & 255) == 0xE0
-            : bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
-    if (!validSignature)
+    String filename = safeFilename(file.getOriginalFilename());
+    String contentType = uploadedContentType(filename);
+    byte[] bytes = fileBytes(file);
+    if (!hasValidSignature(contentType, bytes))
       throw bad("The selected file does not match its PDF or Word file extension.");
-    String suppliedType = file.getContentType();
-    if (suppliedType != null && !suppliedType.isBlank() && !suppliedType.equals("application/octet-stream")
-        && !suppliedType.equals(contentType))
+    if (!contentTypeMatches(file.getContentType(), contentType))
       throw bad("The uploaded file type does not match its extension.");
 
     List<Map<String, Object>> invitations = db.queryForList(
         "SELECT * FROM invitations WHERE id=? AND token_hash=? AND used=FALSE AND expires_at>CURRENT_TIMESTAMP FOR UPDATE",
-        actor.get("invitation_id"), actor.get("invitation_version"));
+        actor.get(INVITATION_ID), actor.get("invitation_version"));
     if (invitations.isEmpty())
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Invitation is unavailable.");
     var invitation = invitations.get(0);
@@ -247,11 +226,66 @@ public class AccessControl {
         letterId, filename, contentType, bytes.length, bytes);
   }
 
+  private static String safeFilename(String suppliedName) {
+    String normalized = Objects.toString(suppliedName, "recommendation-letter").replace('\\', '/');
+    int slash = normalized.lastIndexOf('/');
+    String basename = slash < 0 ? normalized : normalized.substring(slash + 1);
+    String filename = basename.replaceAll("[^A-Za-z0-9._ -]", "_").trim();
+    if (filename.isBlank()) {
+      filename = "recommendation-letter";
+    }
+    return filename.length() > 200 ? filename.substring(0, 200) : filename;
+  }
+
+  private static String uploadedContentType(String filename) {
+    String lower = filename.toLowerCase(Locale.ROOT);
+    if (lower.endsWith(".pdf")) {
+      return PDF_TYPE;
+    }
+    if (lower.endsWith(".doc")) {
+      return DOC_TYPE;
+    }
+    if (lower.endsWith(".docx")) {
+      return DOCX_TYPE;
+    }
+    throw bad("Upload a PDF, DOC, or DOCX recommendation letter.");
+  }
+
+  private static boolean contentTypeMatches(String suppliedType, String expectedType) {
+    return suppliedType == null || suppliedType.isBlank() || suppliedType.equals("application/octet-stream")
+        || suppliedType.equals(expectedType);
+  }
+
+  private static byte[] fileBytes(MultipartFile file) {
+    try {
+      return file.getBytes();
+    } catch (IOException e) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The recommendation letter could not be read.", e);
+    }
+  }
+
+  private static boolean hasValidSignature(String contentType, byte[] bytes) {
+    if (PDF_TYPE.equals(contentType)) {
+      return bytes.length >= 5
+          && new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-");
+    }
+    if (DOC_TYPE.equals(contentType)) {
+      return bytes.length >= 8 && (bytes[0] & 255) == 0xD0 && (bytes[1] & 255) == 0xCF
+          && (bytes[2] & 255) == 0x11 && (bytes[3] & 255) == 0xE0;
+    }
+    return bytes.length >= 4 && bytes[0] == 'P' && bytes[1] == 'K' && bytes[2] == 3 && bytes[3] == 4;
+  }
+
   public List<Map<String, Object>> letters(Map<String, Object> actor, long applicationId) {
     requireRole(actor, "ADMIN", "ADVISOR", "REVIEWER");
     application(applicationId, actor);
-    return db.queryForList("SELECT l.id,l.reference_id,l.body,l.created_at,f.file_name,f.content_type,f.file_size "
+    return db.queryForList("SELECT l.id,l.reference_id,l.body,l.created_at,f.file_name,f.content_type,f.file_size,"
+        + "d.recommender_name,i.email AS recommender_email,a.first_name AS applicant_first_name,"
+        + "a.last_name AS applicant_last_name,p.name AS program_name "
         + "FROM recommendation_letters l JOIN invitations i ON i.id=l.invitation_id "
+        + "JOIN applications x ON x.id=i.application_id JOIN programs p ON p.id=x.program_id "
+        + "JOIN accounts a ON a.id=x.account_id "
+        + "LEFT JOIN recommendation_invitation_details d ON d.invitation_id=i.id "
         + "LEFT JOIN recommendation_letter_attachments f ON f.recommendation_letter_id=l.id "
         + "WHERE i.application_id=? ORDER BY l.id", applicationId);
   }

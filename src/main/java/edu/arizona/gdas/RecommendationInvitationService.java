@@ -51,6 +51,7 @@ public class RecommendationInvitationService {
             lockApplication(applicationId);
             String email = required(input, "email", 200).toLowerCase(Locale.ROOT);
             if (!email.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")) throw bad("Provide a valid recommender email.");
+            String recommenderName = optional(input, "recommender_name", 200);
             String instructions = required(input, "instructions", 2000);
             LocalDate deadline = deadline(required(input, "deadline", 10));
             if (db.queryForObject("SELECT COUNT(*) FROM invitations i WHERE i.application_id=? AND LOWER(i.email)=? "
@@ -68,9 +69,9 @@ public class RecommendationInvitationService {
             Timestamp expires = expires(deadline);
             db.update("INSERT INTO invitations(application_id,email,token_hash,expires_at) VALUES(?,?,?,?)", applicationId, email, digest(code), expires);
             long invitationId = db.queryForObject("SELECT id FROM invitations WHERE token_hash=?", Long.class, digest(code));
-            db.update("INSERT INTO recommendation_invitation_details(invitation_id,reference_account_id,created_by,instructions,deadline) VALUES(?,?,?,?,?)",
-                invitationId, accountId, actor.get("id"), instructions, java.sql.Date.valueOf(deadline));
-            return prepareDelivery(actor, applicationId, invitationId, email, login, code, instructions, deadline, expires);
+            db.update("INSERT INTO recommendation_invitation_details(invitation_id,reference_account_id,created_by,instructions,deadline,recommender_name) VALUES(?,?,?,?,?,?)",
+                invitationId, accountId, actor.get("id"), instructions, java.sql.Date.valueOf(deadline), recommenderName);
+            return prepareDelivery(actor, applicationId, invitationId, email, login, code, instructions, deadline, expires, recommenderName);
         });
         return deliver(envelope);
     }
@@ -79,7 +80,7 @@ public class RecommendationInvitationService {
         Envelope envelope = transactions.execute(tx -> {
             authorized(actor, applicationId);
             lockApplication(applicationId);
-            var rows = db.queryForList("SELECT i.*,d.reference_account_id,d.instructions,d.deadline,a.username,a.approved,a.role "
+            var rows = db.queryForList("SELECT i.*,d.reference_account_id,d.instructions,d.deadline,d.recommender_name,a.username,a.approved,a.role "
                 + "FROM invitations i JOIN recommendation_invitation_details d ON d.invitation_id=i.id "
                 + "JOIN accounts a ON a.id=d.reference_account_id WHERE i.id=? AND i.application_id=? FOR UPDATE", invitationId, applicationId);
             if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -89,12 +90,16 @@ public class RecommendationInvitationService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "The invitation account is disabled. Contact an administrator.");
             LocalDate deadline = deadline(input.containsKey("deadline") ? required(input, "deadline", 10) : invitation.get("deadline").toString());
             String instructions = input.containsKey("instructions") ? required(input, "instructions", 2000) : (String) invitation.get("instructions");
+            String recommenderName = input.containsKey("recommender_name")
+                ? optional(input, "recommender_name", 200)
+                : Objects.toString(invitation.get("recommender_name"), "");
             String code = code();
             Timestamp expires = expires(deadline);
             db.update("UPDATE invitations SET token_hash=?,expires_at=? WHERE id=?", digest(code), expires, invitationId);
             db.update("UPDATE accounts SET password_hash=?,failures=0,recovery_failures=0 WHERE id=?", encoder.encode(code), invitation.get("reference_account_id"));
-            db.update("UPDATE recommendation_invitation_details SET deadline=?,instructions=? WHERE invitation_id=?", java.sql.Date.valueOf(deadline), instructions, invitationId);
-            return prepareDelivery(actor, applicationId, invitationId, (String) invitation.get("email"), (String) invitation.get("username"), code, instructions, deadline, expires);
+            db.update("UPDATE recommendation_invitation_details SET deadline=?,instructions=?,recommender_name=? WHERE invitation_id=?",
+                java.sql.Date.valueOf(deadline), instructions, recommenderName, invitationId);
+            return prepareDelivery(actor, applicationId, invitationId, (String) invitation.get("email"), (String) invitation.get("username"), code, instructions, deadline, expires, recommenderName);
         });
         return deliver(envelope);
     }
@@ -122,12 +127,13 @@ public class RecommendationInvitationService {
     }
 
     private Envelope prepareDelivery(Map<String,Object> actor, long applicationId, long invitationId, String email,
-            String login, String code, String instructions, LocalDate deadline, Timestamp expires) {
+            String login, String code, String instructions, LocalDate deadline, Timestamp expires, String recommenderName) {
         var applicant = db.queryForMap("SELECT a.first_name,a.last_name,p.name AS program_name FROM applications x "
             + "JOIN accounts a ON a.id=x.account_id JOIN programs p ON p.id=x.program_id WHERE x.id=?", applicationId);
         db.update("INSERT INTO invitation_deliveries(invitation_id,requested_by,status) VALUES(?,?,'PENDING')", invitationId, actor.get("id"));
         long deliveryId = db.queryForObject("SELECT MAX(id) FROM invitation_deliveries WHERE invitation_id=?", Long.class, invitationId);
-        String body = "Please submit a recommendation for " + applicant.get("first_name") + " " + applicant.get("last_name")
+        String salutation = recommenderName.isBlank() ? "Dear recommender," : "Dear " + recommenderName + ",";
+        String body = salutation + "\n\nPlease submit a recommendation for " + applicant.get("first_name") + " " + applicant.get("last_name")
             + " for " + applicant.get("program_name") + " (application #" + applicationId + ").\n\n"
             + "Request details:\n" + instructions + "\n\nSubmission link: " + submissionLink
             + "\nLogin name: " + login + "\nAuthorization code: " + code
@@ -154,14 +160,26 @@ public class RecommendationInvitationService {
 
     public List<Map<String,Object>> list(Map<String,Object> actor, long applicationId) {
         authorized(actor, applicationId);
-        var rows = db.queryForList("SELECT i.id,i.email,i.expires_at,i.used,a.username AS login_name,d.instructions,d.deadline,d.created_at "
+        var rows = db.queryForList("SELECT i.id,i.email,i.expires_at,i.used,a.username AS login_name,d.instructions,d.deadline,"
+            + "d.created_at,d.recommender_name,l.created_at AS completed_at "
             + "FROM invitations i JOIN recommendation_invitation_details d ON d.invitation_id=i.id "
-            + "JOIN accounts a ON a.id=d.reference_account_id WHERE i.application_id=? ORDER BY i.id", applicationId);
+            + "JOIN accounts a ON a.id=d.reference_account_id "
+            + "LEFT JOIN recommendation_letters l ON l.invitation_id=i.id "
+            + "WHERE i.application_id=? ORDER BY i.id", applicationId);
         for (var row : rows) {
             row.put("state", Boolean.TRUE.equals(row.get("used")) ? "SUBMITTED" : ((Timestamp) row.get("expires_at")).toInstant().isAfter(Instant.now()) ? "ACTIVE" : "EXPIRED");
             row.put("deliveries", db.queryForList("SELECT id,status,error_code,created_at,completed_at FROM invitation_deliveries WHERE invitation_id=? ORDER BY id DESC", row.get("id")));
         }
+
         return rows;
+    }
+
+    private static String optional(Map<String, String> input, String key, int maxLength) {
+        String value = Objects.toString(input.get(key), "").trim();
+        if (value.length() > maxLength) {
+            throw bad("The " + key.replace('_', ' ') + " must be " + maxLength + " characters or fewer.");
+        }
+        return value;
     }
 
     public Map<String,Object> ownInvitation(Map<String,Object> actor) {
