@@ -1,0 +1,127 @@
+{
+  "retrieved_date": "2026-10-28",
+  "source_folder": "https://drive.google.com/drive/folders/1K_eQATNUJxPk6oZu_KRe2iSuz_gwAjUD",
+  "branch_description": "main, as identified by the requester; no Git commit SHA independently verified",
+  "source_files": [
+    {
+      "path": ".github/workflows/build.yml",
+      "drive_url": "https://drive.google.com/file/d/1ah-F1BWhagKkVMoa30_jRiALa2yrzmL2/view?usp=drivesdk",
+      "size_bytes": 364,
+      "sha256": "758702b7d984106a0cc418b98584c4f061299ec59a561160f52d7c8657c8e911"
+    },
+    {
+      "path": ".gitignore",
+      "drive_url": "https://drive.google.com/file/d/1GKj9-9rrfvL8J4So1RZYYC6yRiCtpyYV/view",
+      "size_bytes": 32,
+      "sha256": "392719acc385f6e031b79e7e316cec28722f7a513cd000e0f8681d1f0b4b223c"
+    },
+    {
+      "path": "README.md",
+      "drive_url": "https://drive.google.com/file/d/17vy3id4GnhCm86QrJeayFHPndaIpW_0n/view",
+      "size_bytes": 5377,
+      "sha256": "e6805d5e0982be60d658221cd5cfd83e756f07dc82ca0f65d4ed5dbcc7dcb072"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "drive_url": "https://drive.google.com/file/d/1PsgKlfhJlwAbfqf9iH9H-PERRfV5dB2E/view?usp=drivesdk",
+      "size_bytes": 3329,
+      "sha256": "d273091ed7771f997b6b9a37b51bc31bf56e50f9cc3fe60bbb7a9459637f6b1e"
+    },
+    {
+      "path": "docs/SPRINT_STATUS.md",
+      "drive_url": "https://drive.google.com/file/d/1lS-EvS3XnURDwiI4XQ35U10AEJjUWwBL/view?usp=drivesdk",
+      "size_bytes": 4280,
+      "sha256": "25263f648cc0c0bf9503dd22d0457e380b1116f891d8c913635ac250956348d6"
+    },
+    {
+      "path": "docs/TEST_RESULTS.md",
+      "drive_url": "https://drive.google.com/file/d/1M7G_bXpStv19xFnxddfX_HxC9q_9_qpW/view?usp=drivesdk",
+      "size_bytes": 577,
+      "sha256": "22290ff46afba4ec24c8f8e05e09cf6ead14f192b0094dc10dfd15553ac894bf"
+    },
+    {
+      "path": "pom.xml",
+      "drive_url": "https://drive.google.com/file/d/1x1KXqSMIMUq6DCVP2-TWv7EesDH9TOxh/view",
+      "size_bytes": 1454,
+      "sha256": "357f229c48195b2220f0d526ae57ce878b4dd6fdca09369fa88d2980dbf0d80d"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/AdmissionsService.java",
+      "drive_url": "https://drive.google.com/file/d/1aUiSs68JIkBd0V3cZHZ8iDfnfnnE4AdF/view?usp=drivesdk",
+      "size_bytes": 5947,
+      "sha256": "0aecfc9682f5e1e47b35c1a96e56edf048020f18e159e797deb335866a39aa7c"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApiController.java",
+      "drive_url": "https://drive.google.com/file/d/1cCP2NljfkhFkhsToLSvicDQgFeGBrPHx/view?usp=drivesdk",
+      "size_bytes": 5967,
+      "sha256": "7c4a7ce3185c9dedab046784371b89d56d196e39fec9bdf5fc24f165286fb002"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/Errors.java",
+      "drive_url": "https://drive.google.com/file/d/1f97IccLw7c6HxrWPMiBqBSWlReicm3Wl/view?usp=drivesdk",
+      "size_bytes": 1026,
+      "sha256": "cea2868be4fa1ceb70c97032a531c399473e34dccb6d48ce565e8a7c5eca4bc1"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/GdasApplication.java",
+      "drive_url": "https://drive.google.com/file/d/1YgH1izkmTKtnow-PTKLzWTM7l-eOb47y/view?usp=drivesdk",
+      "size_bytes": 404,
+      "sha256": "64a42b87ebb884786c79e3e5620f7cbc084ffd92c3ca66d0497dd85bc24140cc"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/SecurityConfig.java",
+      "drive_url": "https://drive.google.com/file/d/1cKJKzjixVgTTvHqVw11-RpymeuBcLri6/view?usp=drivesdk",
+      "size_bytes": 2044,
+      "sha256": "85083685c72f04f2ffc0d21bc20f90e674e6565d9a6e747b653ccd3a5c4388a8"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/SeedData.java",
+      "drive_url": "https://drive.google.com/file/d/1-sTnQuA-c9N8lveCdgtimgF1zDKFXWfO/view?usp=drivesdk",
+      "size_bytes": 1768,
+      "sha256": "98e2dbc4062282b7f070edf76f16c966a1afe17a772c299e56dd4815816d3f58"
+    },
+    {
+      "path": "src/main/resources/application.properties",
+      "drive_url": "https://drive.google.com/file/d/1WzmW2AokfnheTWd9JbaXu9A_RInJIQf-/view?usp=drivesdk",
+      "size_bytes": 386,
+      "sha256": "c7f2d5b9d1240699b6d3400c9339dc9b9a65802b66930c371b594a28052f919b"
+    },
+    {
+      "path": "src/main/resources/schema.sql",
+      "drive_url": "https://drive.google.com/file/d/1dNf_YzlGTtKdvT3eB1L6Fo5TflXcC19t/view?usp=drivesdk",
+      "size_bytes": 2024,
+      "sha256": "070ad7b0eecf2aabcea69c905a161bfd4d5d6fcfd493a429f2dee00118744de5"
+    },
+    {
+      "path": "src/main/resources/static/app.js",
+      "drive_url": "https://drive.google.com/file/d/1drUf1yd84qZlCGE4X8dqKZ9JSsvKukm0/view?usp=drivesdk",
+      "size_bytes": 10898,
+      "sha256": "2edece67d2596bae4fa5eb77eaf3c653b7762acec413992c5e69a7cb05126375"
+    },
+    {
+      "path": "src/main/resources/static/index.html",
+      "drive_url": "https://drive.google.com/file/d/1g0pt-56pDfm15GYqqaygJHVZD7wSq0wC/view?usp=drivesdk",
+      "size_bytes": 611,
+      "sha256": "c2a97394f080c416d12e48cfc501ef87314d95670f85405d502ba6a5f7c07be2"
+    },
+    {
+      "path": "src/main/resources/static/style.css",
+      "drive_url": "https://drive.google.com/file/d/1PAHIAvsGs2vCU95YlcIwxOFUTKyZjdux/view?usp=drivesdk",
+      "size_bytes": 2013,
+      "sha256": "e8715b08e0ddc555356ae28ba43be93170965cb87093cdefbc4a216ec4657314"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/AdmissionsTests.java",
+      "drive_url": "https://drive.google.com/file/d/1KQrNjoP8uhZEcMk8z6OTpOKZMIDy8uWH/view?usp=drivesdk",
+      "size_bytes": 5866,
+      "sha256": "34397014cdd899da7f7d329b9d24ab6f71e9e74b17f1cc18cfdc897abf17c8b7"
+    },
+    {
+      "path": "src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker",
+      "drive_url": "https://drive.google.com/file/d/1KiSBjROaumLHuMPUEgyda15zYMqQ6jVV/view?usp=drivesdk",
+      "size_bytes": 20,
+      "sha256": "8eca853a5a457f17e0479b71dfbe95f2a13aff9eeff250261ecdc8ca9b847a6a"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "environment": {
+    "base": "http://127.0.0.1:44203",
+    "date": "2026-10-28T20:38:40.512Z",
+    "browser": "138.0.7204.0"
+  },
+  "checks": [
+    {
+      "id": "UI-01",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-02",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-03",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-04",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-05",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-06",
+      "status": "PASS"
+    },
+    {
+      "id": "UI-07",
+      "status": "PASS"
+    }
+  ],
+  "status": "PASS",
+  "page_errors": []
+}

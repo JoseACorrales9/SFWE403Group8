@@ -1,0 +1,24 @@
+{
+  "environment": {
+    "java": "openjdk version \"17.0.20\" 2026-07-21",
+    "jar_sha256": "53742f762ed5879c70d765dcaaed3e7fc0cde0d30805e32650f40c01999d5682"
+  },
+  "checks": [
+    {
+      "id": "HTTP-01",
+      "status": "PASS",
+      "evidence": "All program fields, fee and two campus/term offerings survived a file-H2 process restart."
+    },
+    {
+      "id": "HTTP-02",
+      "status": "PASS",
+      "evidence": "Program, account and application counts unchanged after demo-profile restart."
+    }
+  ],
+  "status": "PASS",
+  "counts_after_browser": {
+    "/api/programs": 8,
+    "/api/users": 16,
+    "/api/applications": 8
+  }
+}

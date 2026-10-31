@@ -1,0 +1,10 @@
+Command: mvn -B clean verify
+Environment: Linux, OpenJDK 17.0.20, Maven 3.9.9, Spring Boot 3.5.16
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.628 s -- in edu.arizona.gdas.MigrationTests
+[INFO] Tests run: 38, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 21.85 s -- in edu.arizona.gdas.ProgramTests
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.261 s -- in edu.arizona.gdas.AdmissionsTests
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.110 s -- in edu.arizona.gdas.EmulatedDataTests
+[INFO] Tests run: 55, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  40.162 s
+[INFO] Finished at: 2026-10-28T13:36:37-07:00
