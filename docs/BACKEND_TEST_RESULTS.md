@@ -1,3 +1,7 @@
+> Current build-fix verification: **71 Java tests passed with GDAS_ADMIN_PASSWORD unset**, and Maven clean verify reported BUILD SUCCESS. All 14 JS tests and the DOM input check also passed. Details: [MAVEN_BOOTSTRAP_FIX.md](MAVEN_BOOTSTRAP_FIX.md). The remainder is historical increment evidence.
+
+> Test bootstrap fix: see [MAVEN_BOOTSTRAP_FIX.md](MAVEN_BOOTSTRAP_FIX.md). Tests now set their own temporary database bootstrap password.
+
 > November 29 UI update: the formerly missing input controls are now available. See [MINIMAL_INPUT_UI.md](MINIMAL_INPUT_UI.md). Earlier frontend limitations below describe the November 23 snapshot.
 
 # Backend increment 1 verification

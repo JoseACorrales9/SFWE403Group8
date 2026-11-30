@@ -1,3 +1,5 @@
+> Test bootstrap fix: see [MAVEN_BOOTSTRAP_FIX.md](docs/MAVEN_BOOTSTRAP_FIX.md). Tests now set their own temporary database bootstrap password.
+
 # UA-GDAS — Java starter, version 0.1
 
 A local SFWE 403 graduate admissions application. This is the first implementation increment for the actual Sprint 1 and Sprint 2 issue lists, not a claim that all those issues are Done. See docs/SPRINT_STATUS.md.

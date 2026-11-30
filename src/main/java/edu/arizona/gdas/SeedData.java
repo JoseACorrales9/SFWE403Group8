@@ -4,9 +4,11 @@ import org.springframework.stereotype.Component;
 import org.springframework.boot.CommandLineRunner;
 @Component
 public class SeedData implements CommandLineRunner {
- final AdmissionsService s; public SeedData(AdmissionsService s){this.s=s;}
+ final AdmissionsService s;
+ final org.springframework.core.env.Environment environment;
+ public SeedData(AdmissionsService s,org.springframework.core.env.Environment environment){this.s=s;this.environment=environment;}
  public void run(String...args){
-  String pass=System.getenv("GDAS_ADMIN_PASSWORD");
+  String pass=environment.getProperty("GDAS_ADMIN_PASSWORD");
   if(s.database().queryForObject("SELECT COUNT(*) FROM accounts",Integer.class)==0){
    if(pass==null)throw new IllegalStateException("First run requires GDAS_ADMIN_PASSWORD (12+ characters). See README.");
    s.register(Map.of("username","admin","password",pass,"first_name","Course","last_name","Administrator","email","admin@example.test","phone","000-000-0000","question1","Bootstrap recovery disabled","answer1",java.util.UUID.randomUUID().toString(),"question2","Use administrator maintenance","answer2",java.util.UUID.randomUUID().toString()));

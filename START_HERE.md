@@ -1,3 +1,5 @@
+> Build fix: tests now supply a test-only bootstrap password; `mvn clean verify` no longer requires GDAS_ADMIN_PASSWORD in your terminal. Normal first-run application startup still requires your chosen administrator password. See docs/MAVEN_BOOTSTRAP_FIX.md.
+
 # Complete project replacement — conflicts resolved
 
 This is the complete UA-GDAS source project, with the 11 resolved files already applied. It includes the backend increment, minimal input forms, tests, documentation, examples, pom.xml and GitHub workflow. It is not an overlay. No .git folder, real database, credentials or build output is included.
@@ -7,8 +9,8 @@ This is the complete UA-GDAS source project, with the 11 resolved files already 
 Extract this ZIP and open the UA-GDAS folder containing pom.xml. Use JDK 17 or newer and Maven. In Windows PowerShell:
 
 ```powershell
-$env:GDAS_ADMIN_PASSWORD = Read-Host 'Initial admin password (12+ characters)'
 mvn clean verify
+$env:GDAS_ADMIN_PASSWORD = Read-Host 'Initial admin password (12+ characters)'
 mvn spring-boot:run
 ```
 
