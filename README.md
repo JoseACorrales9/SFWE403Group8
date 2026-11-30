@@ -1,7 +1,5 @@
 # UA-GDAS graduate admissions project
 
-Complete project based on `JoseACorrales9/SFWE403Group8` main at `553aa7aa434f3fc9174eaa9574b9dc3b6a4406b6`, extended against the November 29 requirements review and section 9 of the System ConOps and Requirements PDF. This delivery changes the local project; it does not push changes to GitHub.
-
 ## Launch
 
 Install Java 17 or later, extract the ZIP, and run:
