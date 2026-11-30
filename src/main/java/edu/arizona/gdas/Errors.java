@@ -5,6 +5,8 @@ import org.springframework.http.*;
 import org.springframework.dao.DataIntegrityViolationException;
 @RestControllerAdvice
 public class Errors {
+ @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+ ResponseEntity<?> uploadTooLarge(Exception e){return ResponseEntity.status(413).body(Map.of("message","Upload must be 10 MB or smaller."));}
  @ExceptionHandler({IllegalArgumentException.class,java.time.format.DateTimeParseException.class})
  ResponseEntity<?> invalid(Exception e){return ResponseEntity.badRequest().body(Map.of("message","Invalid field value. Check dates and numbers."));}
  @ExceptionHandler(DataIntegrityViolationException.class)

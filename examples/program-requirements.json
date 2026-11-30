@@ -1,0 +1,45 @@
+{
+  "tuition_resident": "523.45",
+  "tuition_nonresident": "1200.00",
+  "other_requirements": "Include a research interests essay.",
+  "required_documents": [
+    "ESSAY"
+  ],
+  "question_definitions": [
+    {
+      "id": "research",
+      "label": "Research interests",
+      "type": "TEXT",
+      "required": true,
+      "max_length": 500
+    },
+    {
+      "id": "hours",
+      "label": "Weekly availability",
+      "type": "NUMBER",
+      "required": false,
+      "min": 0,
+      "max": 40
+    },
+    {
+      "id": "track",
+      "label": "Preferred track",
+      "type": "CHOICE",
+      "required": true,
+      "options": [
+        "Thesis",
+        "Project"
+      ]
+    },
+    {
+      "id": "funding",
+      "label": "Funding explanation",
+      "type": "TEXT",
+      "required": true,
+      "when": {
+        "field": "requires_funding",
+        "equals": true
+      }
+    }
+  ]
+}

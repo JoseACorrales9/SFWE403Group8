@@ -1,0 +1,52 @@
+{
+  "full_name": "Alice Applicant",
+  "pronoun": "she/her",
+  "mailing_address": "123 Main Street, Tucson AZ 85719",
+  "email": "alice@example.test",
+  "phone": "555-0100",
+  "date_of_birth": "2000-01-01",
+  "citizenship": "US",
+  "country_of_birth": "US",
+  "residence": "US",
+  "ethnicity": "Other",
+  "military": false,
+  "tuition": true,
+  "international": false,
+  "has_sponsor": false,
+  "has_ta_ra": false,
+  "requires_funding": false,
+  "statement": "My graduate study goals are ...",
+  "education": [
+    {
+      "degree": "BS Software Engineering",
+      "university": "University of Arizona",
+      "degree_type": "Bachelors",
+      "credits": 120,
+      "degree_start": "2022-08-01",
+      "degree_received": "2026-05-15",
+      "gpa": 3.8,
+      "gpa_scale": 4
+    }
+  ],
+  "reference_contacts": [
+    {
+      "name": "Dr One",
+      "title": "Professor",
+      "affiliation": "University A",
+      "email": "one@example.test"
+    },
+    {
+      "name": "Dr Two",
+      "title": "Professor",
+      "affiliation": "University B",
+      "email": "two@example.test"
+    },
+    {
+      "name": "Dr Three",
+      "title": "Supervisor",
+      "affiliation": "Company C",
+      "email": "three@example.test"
+    }
+  ],
+  "answers": {}
+}

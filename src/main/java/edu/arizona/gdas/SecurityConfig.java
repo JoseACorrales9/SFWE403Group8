@@ -16,7 +16,8 @@ public class SecurityConfig {
   http.authenticationProvider(new AuthenticationProvider(){
    public Authentication authenticate(Authentication a) throws AuthenticationException {
     var u=service.authenticate(a.getName(),a.getCredentials().toString());
-    return new UsernamePasswordAuthenticationToken(u.get("username"),null,List.of(new SimpleGrantedAuthority("ROLE_"+u.get("role"))));
+    Object principal=u.containsKey("invitation_version")?new InvitationPrincipal((String)u.get("username"),(String)u.get("invitation_version")):new AccountPrincipal((String)u.get("username"),AdmissionsService.digest((String)u.get("password_hash")));
+    return new UsernamePasswordAuthenticationToken(principal,null,List.of(new SimpleGrantedAuthority("ROLE_"+u.get("role"))));
    }
    public boolean supports(Class<?> c){return UsernamePasswordAuthenticationToken.class.isAssignableFrom(c);}
   });
@@ -25,6 +26,7 @@ public class SecurityConfig {
    .logout(l->l.logoutUrl("/logout").logoutSuccessHandler((q,r,a)->r.setStatus(204)))
    .exceptionHandling(e->e.authenticationEntryPoint((q,r,x)->r.sendError(401)))
    .headers(h->h.contentSecurityPolicy(c->c.policyDirectives("default-src 'self'; script-src 'self'; style-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'")));
+  http.addFilterAfter(new CredentialSessionFilter(service.database()), org.springframework.security.web.context.SecurityContextHolderFilter.class);
   return http.build();
  }
 }
