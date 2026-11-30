@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # Architecture and working decisions
 
 ## Components
@@ -37,3 +39,4 @@ GDAS-013 adds program_advisors, application_reviewers, application_reviews and r
 GDAS-009 adds the `account_reviews` table without altering existing account records. Each review references the target and administrator accounts and stores APPROVE or REJECT with a database timestamp. The API derives APPROVED from the existing access flag, REJECTED from the latest rejection when access is disabled, and PENDING otherwise. No historical decisions are invented for existing accounts. Review operations lock the target account and save its access flag and audit entry in one transaction; the existing profile-edit route uses the same review logic. History has an administrator-only read endpoint and no update/delete endpoint.
 
 H2 avoids a separate local server. Schema creation uses CREATE TABLE IF NOT EXISTS, not a migration system. Add Flyway or Liquibase before changing existing tables. PostgreSQL can be adopted later with explicit migrations and compatibility tests; changing a connection string alone is not a verified migration.
+

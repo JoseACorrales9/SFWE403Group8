@@ -194,3 +194,4 @@ public class RecommendationInvitationService {
             + "JOIN accounts a ON a.id=x.account_id JOIN programs p ON p.id=x.program_id WHERE d.reference_account_id=?", actor.get("id"));
     }
 }
+

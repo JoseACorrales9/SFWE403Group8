@@ -78,3 +78,4 @@ CREATE TABLE IF NOT EXISTS recommendation_letter_attachments (
  file_size BIGINT NOT NULL,
  file_data BLOB NOT NULL,
  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);
+

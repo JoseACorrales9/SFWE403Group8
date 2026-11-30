@@ -1,0 +1,451 @@
+{
+  "base_repository": "JoseACorrales9/SFWE403Group8",
+  "base_commit": "553aa7aa434f3fc9174eaa9574b9dc3b6a4406b6",
+  "files": [
+    {
+      "path": ".github/workflows/build.yml",
+      "bytes": 537,
+      "sha256": "793563681f6b3d76f94b4877e99749c25c99c85c8a9b89479521bc84bdc30bf1"
+    },
+    {
+      "path": ".gitignore",
+      "bytes": 59,
+      "sha256": "c8d43f1300ab3d1cb11132500bae337a8e0832a8e4de03f30d20d94c4a27d53c"
+    },
+    {
+      "path": "README.md",
+      "bytes": 3999,
+      "sha256": "5e3838a80e73e85958e62289dc83c2bde57faa4172e2a3fe72fd9969b37e1c21"
+    },
+    {
+      "path": "START_HERE.md",
+      "bytes": 2475,
+      "sha256": "94cebae7e35a466c614ac96c81cd3fc70d39abdebfc67f3f41230ee9ebd74769"
+    },
+    {
+      "path": "docs/APPLICANT_DASHBOARD.md",
+      "bytes": 5771,
+      "sha256": "fdbf89979017a23fdeed8135ff206a4252c2d6e2a6b8676137a0840d6feeff5d"
+    },
+    {
+      "path": "docs/ARCHITECTURE.md",
+      "bytes": 6429,
+      "sha256": "66d77ae5af39f5ecd0f38ba9dd2206d108604e3ac316d0bb0463d77f6e19e64c"
+    },
+    {
+      "path": "docs/BACKEND_INCREMENT_1.md",
+      "bytes": 15075,
+      "sha256": "51dfce43ceb4ef07c8b29e9be6daa3cab4f8813181f8018daac788c2cb063ec7"
+    },
+    {
+      "path": "docs/BACKEND_TEST_RESULTS.md",
+      "bytes": 4150,
+      "sha256": "37a59081e0fde4775e0442686aac3dbcedca45c8149f5b4155fd66035b3df452"
+    },
+    {
+      "path": "docs/BACKEND_TRACKER.md",
+      "bytes": 2245,
+      "sha256": "bff362f0860e4499b077d29e5a7847c83346356f401331cad3bf660c9bdf3f70"
+    },
+    {
+      "path": "docs/CHANGED_FILES.md",
+      "bytes": 2753,
+      "sha256": "eeb9541b06767fdb4162003ce4a772c25fccf0f2aac9048c30fa8b86559bec40"
+    },
+    {
+      "path": "docs/DELIVERY_TEST_RESULTS.md",
+      "bytes": 3856,
+      "sha256": "62a992e35a3558c9be46c6046e7f68424ddd2f4c942780a00c40d4c40cc1301d"
+    },
+    {
+      "path": "docs/IMPLEMENTATION_STATUS.md",
+      "bytes": 8586,
+      "sha256": "0f4f3055508a6b3bf40f38cc65ab3bb1db06e02f9220d4d615921d1a2d4559e5"
+    },
+    {
+      "path": "docs/LIFECYCLE_API.md",
+      "bytes": 8492,
+      "sha256": "0f07718ad72ecef0447161f36b0533eb6b16f79274d70113ced75a3a1ddc3cd3"
+    },
+    {
+      "path": "docs/MAVEN_BOOTSTRAP_FIX.md",
+      "bytes": 2930,
+      "sha256": "3460351a65dbc92a4c1e9134de30197c8366fb4ba3cf5f4fb095e6a63c110141"
+    },
+    {
+      "path": "docs/MINIMAL_INPUT_UI.md",
+      "bytes": 2815,
+      "sha256": "1faf86fe005824744c2014ec5c5e25c3914f4c234d1465694021677829ed3c1b"
+    },
+    {
+      "path": "docs/MVP1_MVP2_IMPLEMENTATION_AUDIT.md",
+      "bytes": 3731,
+      "sha256": "584ab8285238ce2ea316627f54c9791eed101ef5571f22815d69a0f4bdb8117f"
+    },
+    {
+      "path": "docs/MVP1_MVP2_MANUAL_TEST_PLAN.md",
+      "bytes": 4042,
+      "sha256": "82096f3370c6f7b57e7b4f29dd87bbe2b00caab90afd78496e9161706f372776"
+    },
+    {
+      "path": "docs/OPERATIONS.md",
+      "bytes": 7717,
+      "sha256": "96e460323155c2ebfac60170144649734e00e0b4a98fc32f816e7a9d202bf6df"
+    },
+    {
+      "path": "docs/PORTAL_REDESIGN_AND_TESTING.md",
+      "bytes": 4900,
+      "sha256": "1ec70f02086873ea079eb28594b1c4677f7e7b4900552db8990ea41016e9369e"
+    },
+    {
+      "path": "docs/RBAC.md",
+      "bytes": 8867,
+      "sha256": "7391d37344efd37ba4556f50477a335e70ab3ee1a02a4e1d56c22a66e83ba6ef"
+    },
+    {
+      "path": "docs/RECOMMENDATION_INVITATIONS.md",
+      "bytes": 9061,
+      "sha256": "c3854df835aedd86870bedf81fb08b51bbefec6224d8bf4a6a4bbd15dbd0c9ad"
+    },
+    {
+      "path": "docs/SPRINT_STATUS.md",
+      "bytes": 10056,
+      "sha256": "13b2cc84a1e9fbb06552a992b424a3db3a98e64a6e98464525aac64afc003a55"
+    },
+    {
+      "path": "docs/TEST_RESULTS.md",
+      "bytes": 5275,
+      "sha256": "56e88de2f2ecdcaf8635cbe0827a2b859257faa4224bbe67b2e55d5e34998d38"
+    },
+    {
+      "path": "docs/requirements.pdf",
+      "bytes": 863016,
+      "sha256": "592c40a8688386f5b3fc55b14f0628fb3ee6abde506d9654d9fdcc4cb2484344"
+    },
+    {
+      "path": "docs/source-review.md",
+      "bytes": 32920,
+      "sha256": "ee347e81e39232ec7aa387346f9ab49dc079689aff9657ef1800f16f06aa1817"
+    },
+    {
+      "path": "examples/application.json",
+      "bytes": 1244,
+      "sha256": "9e15fcf59a1206e662593f776004cdcbd6338892cc6ff2328893f52169d9f764"
+    },
+    {
+      "path": "examples/program-requirements.json",
+      "bytes": 890,
+      "sha256": "fd4e3fa3f5b9de152ef8fd1dd22961780e825008e21db5bebb2af6949990ed69"
+    },
+    {
+      "path": "launch.ps1",
+      "bytes": 498,
+      "sha256": "f27833b1a41e71c9992ec56b4de5e2a5d54d60daed48c3659e4cc43b21975799"
+    },
+    {
+      "path": "launch.sh",
+      "bytes": 423,
+      "sha256": "ff48ee6105287c9d8eb2a0879aa284437e6300f2e529f3ec13ec33ca16800c40"
+    },
+    {
+      "path": "package-lock.json",
+      "bytes": 12991,
+      "sha256": "5f2daa37bc350b4628766789bf3e0c9e076a5c3a8915899968d29473eb695ba1"
+    },
+    {
+      "path": "package.json",
+      "bytes": 286,
+      "sha256": "b4b4a8fd12e212c2e0db96d0c212fa39ad4904dc59bcd9222c3805fafc47529a"
+    },
+    {
+      "path": "pom.xml",
+      "bytes": 1574,
+      "sha256": "3bc9942df2758772fcb940807671383d5a11613145b6cbc7da90a2dac2dee6d3"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/AccessControl.java",
+      "bytes": 15815,
+      "sha256": "65fb220e11b789ea9c0ba0c84eae83d38ad711d88baba1f2037ae2a56e2aa5a3"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/AccountPrincipal.java",
+      "bytes": 364,
+      "sha256": "da5e4bc05cd2b1dd39d4750989bbf8cfdab898477ebebbeef05e7de6bf763d6d"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/AdmissionsService.java",
+      "bytes": 9618,
+      "sha256": "37118cf05e8ece299cb4ba552d5fdd4f25973d41c1317fa6f96ef0908c8646d3"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApiController.java",
+      "bytes": 9924,
+      "sha256": "bc032195eff7dd2fd8d42555c85c13439adbe0520da15eca52324799c780244f"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicantDashboardController.java",
+      "bytes": 1660,
+      "sha256": "affe718cfcb4e520e41f91df1b1b80d2d1b71f49b48b9a1374b3172dc85b3790"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicantDashboardService.java",
+      "bytes": 5733,
+      "sha256": "6632b228939413f46b2ad852fcebef82a750f94371aa59c3b79de7a38bcd562c"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicationDocumentController.java",
+      "bytes": 2029,
+      "sha256": "b4e314c3000a2a4356dd220211a8127a6287f75a966e1f230ced64a2a17b1271"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicationDocumentService.java",
+      "bytes": 6225,
+      "sha256": "db1a307183019739b43daa07f3cbf419f4a42b3c19e59432dda9dd8ba553ecf1"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicationSearchService.java",
+      "bytes": 9910,
+      "sha256": "827eaa50b20147682c9a9f02039ff3580b667855d1ff8340c80380c4403f82a1"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicationSubmissionController.java",
+      "bytes": 5834,
+      "sha256": "63bbdb2bc381e32a8937f3af706f0172eee132f4aecc59fb6513ed1af9da0c4c"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicationTerminology.java",
+      "bytes": 763,
+      "sha256": "68c4353b0c2bb2add1d731d55e71f354bdaa6cd1ece4cca51707bdd3400030bb"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ApplicationValidationService.java",
+      "bytes": 12391,
+      "sha256": "7ebfc31acc6969fed8fe7c59fb865a5d7081680a948cb33c0819784114496a69"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/CredentialSessionFilter.java",
+      "bytes": 1708,
+      "sha256": "b58f1d4e53702f6f3f287b1ff6ee1a1e7433d27c66ca4e8bd91604c5857804d6"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/EmailAddressValidator.java",
+      "bytes": 708,
+      "sha256": "c7e5bbbc2d644e7a4eca7179073c623f243cd709bb9ddfbcf531907e071f35cf"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/Errors.java",
+      "bytes": 1260,
+      "sha256": "cc2aa0a1557998f1d5e2ef7617d6835d0e8bec5dc9798d2cd644beaa9a0fe456"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/GdasApplication.java",
+      "bytes": 405,
+      "sha256": "3706fa567bdcd11821ca7ba364dff2ae1a03a624747ac80658152610a7888904"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/InvitationMailer.java",
+      "bytes": 1796,
+      "sha256": "6231c987c3b36579e9bfa54ebb50a9554848f83f8ebd9e7961ec09dbdede7387"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/InvitationPrincipal.java",
+      "bytes": 339,
+      "sha256": "99d461c6d507f41e4cf41e0fce6a111a4f6ec3e1c210eba2dedb126b4b15ee20"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/LifecycleController.java",
+      "bytes": 6374,
+      "sha256": "197c2d77055a74a778b37deb52077d85c8f6042756504ca7554e56a6f020e665"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/LifecycleService.java",
+      "bytes": 15687,
+      "sha256": "681bae1915c37922f27ca28766c953d22797844d5d47da66db137173d1f78853"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/NotificationDelivery.java",
+      "bytes": 1045,
+      "sha256": "25ce07274dfa9ea2528a6880803761d4bd4c71d9c0a1c7257143601055571bee"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/NotificationService.java",
+      "bytes": 2289,
+      "sha256": "65319f39dcd70257bc1501f15a7f67ba163add4475772ef7dae7a18080dcb114"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ProgramRequirementsController.java",
+      "bytes": 1297,
+      "sha256": "b62c23d989e8eed1ef8cd73661ec1691bf0242695d0d123ce64b1ce72d2fc49c"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/ProgramRequirementsService.java",
+      "bytes": 7013,
+      "sha256": "19267c20fb427e7c998904c6abd64a1185e5b4f7d923e036c6af12a8b6ced842"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/RecommendationInvitationController.java",
+      "bytes": 1404,
+      "sha256": "851e5376de5818799386a060ddcb13f6a86acaf5d8eb6dd36ebe7c70d5115653"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/RecommendationInvitationService.java",
+      "bytes": 13947,
+      "sha256": "6138b85cabfc26cd5780fd037aa16b08ffde5380d20a3f72bea980fb373a4af6"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/RoleController.java",
+      "bytes": 4189,
+      "sha256": "6bcfbd6d8b431706e0acb5fa5a7f8f70cdcfca0fb783ee1a6eab1609a9a1d07c"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/SecurityConfig.java",
+      "bytes": 2479,
+      "sha256": "abb5bf38335e5bde8c7f25339badbcc2c7197b643d7339facb734b46bc716450"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/SeedData.java",
+      "bytes": 1923,
+      "sha256": "b9ae2fbbabc011e016801630f844ccd15a03743cc41142594f59ade67cf2f924"
+    },
+    {
+      "path": "src/main/java/edu/arizona/gdas/WorkflowService.java",
+      "bytes": 9211,
+      "sha256": "5910facc0fb0370bd0248b5ce0aed8b21bc9edf588542d2c1a6a77d8d1120ace"
+    },
+    {
+      "path": "src/main/resources/application-production.properties",
+      "bytes": 602,
+      "sha256": "267c754cce0028228ebbe792ceadf796e2c36c283ea8c0429191aeb3d793fc26"
+    },
+    {
+      "path": "src/main/resources/application.properties",
+      "bytes": 1172,
+      "sha256": "9a6b3f89bc1c6b03e1344449ed6b26b3b1a2511fa45960a6e0369f55e908511b"
+    },
+    {
+      "path": "src/main/resources/schema.sql",
+      "bytes": 10600,
+      "sha256": "b1a6490d41c481811cf6a3a2875b100b6a29c7a8a54021baa6d255013b3006bb"
+    },
+    {
+      "path": "src/main/resources/static/admissions.js",
+      "bytes": 16225,
+      "sha256": "f6d1356992c25fb371c77f674274ed525e7c5e9730b6e2b9cdbfae74c4b9325b"
+    },
+    {
+      "path": "src/main/resources/static/app.js",
+      "bytes": 65311,
+      "sha256": "312f95704bc3639551e15c6b6445e3084da49058bed1b4c60c2041c22cb34093"
+    },
+    {
+      "path": "src/main/resources/static/index.html",
+      "bytes": 2541,
+      "sha256": "e0268a4164ebb5cfcf954e63334b070e7a630149d8d0866a8b53eb8a89f6b09f"
+    },
+    {
+      "path": "src/main/resources/static/portal-enhancements.css",
+      "bytes": 3807,
+      "sha256": "2405b2def3804b012ec0e8fa582246b195b804355cb7c638b72d09e169353da3"
+    },
+    {
+      "path": "src/main/resources/static/style.css",
+      "bytes": 10467,
+      "sha256": "1f1ee23a4030ca30ee6762291b23cf8b4ed3bd76226caedd9099edfec07b9b1f"
+    },
+    {
+      "path": "src/test/browser/lifecycle.cjs",
+      "bytes": 7348,
+      "sha256": "903cdc635753ac5b60b90c86bab3cd7932ee15758c3b006e70868c87be4297b4"
+    },
+    {
+      "path": "src/test/dom/input-forms.cjs",
+      "bytes": 4216,
+      "sha256": "46452d76296b8c6d1f10ab65cc38aab6f8dc98f847f92de5bbb6e7498b39767a"
+    },
+    {
+      "path": "src/test/dom/live-workflow.cjs",
+      "bytes": 7114,
+      "sha256": "65ea1f0df57de901a9fab894399158337f4b08845e30028597c82b1df4cf9c1f"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/AdmissionsTests.java",
+      "bytes": 20023,
+      "sha256": "aced072949b8cb14d4e7ead801185fbdaecfe26a1fa50b7a98e66985f0a41204"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/ApplicantDashboardTests.java",
+      "bytes": 16152,
+      "sha256": "a1762e96229f0cef0ca69d058cb51bda9f1fdf73aa24c583a508a97d693b1f31"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/BackendFixtures.java",
+      "bytes": 2192,
+      "sha256": "25e1157e2223a409f9978060884acd945d3e6f0d149d10fe266c149f84334e33"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/BackendFoundationTests.java",
+      "bytes": 26820,
+      "sha256": "3a12b3f132c3962dc5f472c59be099d0542b558c4c05e4cf93c184a7997ab4ca"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/BackendPersistenceTests.java",
+      "bytes": 5982,
+      "sha256": "df67cf718674a6c535c3eb8a9eb47c1264ec7c735204a5118db72c6705dae4b6"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/BootstrapConfigurationTests.java",
+      "bytes": 896,
+      "sha256": "119104302231081d8fbe6532b142d2fac014c786aaf488c684dbadd949ad3139"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/InvitationMailerTests.java",
+      "bytes": 2212,
+      "sha256": "80ee415fb479c5ed9e8afdfdceb1bb72ea08bb8765fe5f4c35bdc9390625ba50"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/LifecycleTests.java",
+      "bytes": 16698,
+      "sha256": "34fb4e3d857c3cd34f31c7fac4ba7b4a0e775cf76a19ace412021a03857fa666"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/RecommendationInvitationTests.java",
+      "bytes": 18767,
+      "sha256": "8d87982111061b3b63ba66c06e055706c1dce03a809162a3544d2007e8d868d7"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/RoleAccessTests.java",
+      "bytes": 19678,
+      "sha256": "3f416571f03b04c6866361581ce393c60109ecb55e63fdd62a4731a7e51b8081"
+    },
+    {
+      "path": "src/test/java/edu/arizona/gdas/ScaleTests.java",
+      "bytes": 3345,
+      "sha256": "4b56402a4eb7a7b8899c75c4275a059a21dd71400383393dad85b60b09314669"
+    },
+    {
+      "path": "src/test/js/dashboard.test.cjs",
+      "bytes": 12036,
+      "sha256": "d1e1ed939b269bafe703a7306f61c458f9603ee461fc5545b54a59c7dd6bd7b3"
+    },
+    {
+      "path": "src/test/js/invitations.test.cjs",
+      "bytes": 6628,
+      "sha256": "074b93845a17e7998484b2018964207d6e22dec9a002d5f8357d867444c86292"
+    },
+    {
+      "path": "src/test/resources/baseline-schema.sql",
+      "bytes": 5227,
+      "sha256": "86de26684706ad42ef9d9eb5f2e01d8302105c221bd46b726e6f3683ae91a82a"
+    },
+    {
+      "path": "src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker",
+      "bytes": 21,
+      "sha256": "ad81d97adde357dbd412f6330f42d0a846377d3b55e32041c3dc250266a62c49"
+    },
+    {
+      "path": "target/ua-gdas-0.1.0.jar",
+      "bytes": 29752829,
+      "sha256": "fdaef9a2660ca77d2cc5db35f19bd1716f46519c0f2d89bece5c9d27f840f672"
+    }
+  ]
+}

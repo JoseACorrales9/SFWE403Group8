@@ -13,3 +13,11 @@ jobs:
       - run: mvn -B verify
         env:
           GDAS_ADMIN_PASSWORD: Test-bootstrap-password
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run test:dom

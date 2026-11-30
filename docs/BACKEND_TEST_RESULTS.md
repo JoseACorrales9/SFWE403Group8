@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 > Current build-fix verification: **71 Java tests passed with GDAS_ADMIN_PASSWORD unset**, and Maven clean verify reported BUILD SUCCESS. All 14 JS tests and the DOM input check also passed. Details: [MAVEN_BOOTSTRAP_FIX.md](MAVEN_BOOTSTRAP_FIX.md). The remainder is historical increment evidence.
 
 > Test bootstrap fix: see [MAVEN_BOOTSTRAP_FIX.md](MAVEN_BOOTSTRAP_FIX.md). Tests now set their own temporary database bootstrap password.
@@ -40,3 +42,4 @@ The packaged Spring Boot JAR was started with a fresh in-memory database on a te
 ## Limits
 
 The Java 17 bytecode target was compiled and tested on JDK 21; a separate JDK 17 runtime was not exercised locally. Full browser/mobile acceptance, configured SMTP, infrastructure HTTPS/privacy review, load/backup testing and the remaining backend tracker items are not claimed complete. No remote GitHub Actions run was triggered. Payment and lifecycle scope decisions remain open.
+

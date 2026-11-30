@@ -46,7 +46,7 @@ function recover(){
 async function catalog(){
  programs=await api('/api/programs');
  heading('Find your graduate program','Explore graduate programs, compare requirements, and begin your next chapter.');
- if(me.role==='ADMIN'){button('Add program',()=>editProgram({}));}
+ if(['ADMIN','ADVISOR'].includes(me.role)){button('Add program',()=>editProgram({}));}
  const grid=document.createElement('div');grid.className='grid';view.append(grid);
  for(const p of programs){
   const c=document.createElement('article');c.className='card';
@@ -56,16 +56,16 @@ async function catalog(){
   grid.append(c);
   button('View program details',()=>programDetails(p),c,true);
   if(['STUDENT','APPLICANT'].includes(me.role)){button('Apply to this program',()=>startApplication(p),c);}
-  if(['ADMIN','ADVISOR'].includes(me.role)){button('Edit program',()=>editProgram(p),c,true);button('Tuition and requirements',()=>programRequirements(p),c,true);}
+  if(me.role==='ADMIN'||(me.role==='ADVISOR'&&p.can_edit)){button('Edit program',()=>editProgram(p),c,true);button('Tuition and requirements',()=>programRequirements(p),c,true);}
  }
 }
 function programDetails(p){
  heading(p.name,`${p.level} · ${p.college}`);
  const details=document.createElement('section');details.className='card';
- details.innerHTML=`<p>${esc(p.description)}</p><p><strong>Campus:</strong> ${esc(p.campus)}</p><p><strong>Available terms:</strong> ${esc(p.term)}</p><p><strong>Admission requirements:</strong> ${esc(p.requirements)}</p><p><strong>Application deadline:</strong> ${esc(calendarDate(p.deadline))}</p><p><strong>Application fee:</strong> $${esc(p.fee)}</p><p><strong>Supplemental questions:</strong> ${esc(p.questions||'None listed')}</p><p><strong>Program contact:</strong> ${esc(p.contact)}</p>`;
+ details.innerHTML=`<p>${esc(p.description)}</p><p><strong>Campus:</strong> ${esc(p.campus)}</p><p><strong>Available terms:</strong> ${esc(p.term)}</p><p><strong>Admission requirements:</strong> ${esc(p.requirements)}</p><p><strong>Application deadline:</strong> ${esc(calendarDate(p.deadline))}</p><p><strong>Application fee:</strong> $${esc(p.fee)}</p><p><strong>Supplemental questions:</strong> ${esc(p.questions||'None listed')}</p><p><strong>Other requirements:</strong> ${esc(p.other_requirements||'None')}</p><p><strong>Structured questions:</strong> ${esc((JSON.parse(p.question_definitions||'[]')).map(q=>q.label).join('; ')||'None')}</p><p><strong>Program contact:</strong> ${esc(p.contact)}</p>`;
  view.append(details);
  if(['STUDENT','APPLICANT'].includes(me.role)){button('Apply to this program',()=>startApplication(p));}
- if(['ADMIN','ADVISOR'].includes(me.role)){button('Edit program',()=>editProgram(p),view,true);button('Tuition and requirements',()=>programRequirements(p),view,true);}
+ if(me.role==='ADMIN'||(me.role==='ADVISOR'&&p.can_edit)){button('Edit program',()=>editProgram(p),view,true);button('Tuition and requirements',()=>programRequirements(p),view,true);}
  button('Back to programs',catalog,view,true);
 }
 async function startApplication(p){
@@ -98,7 +98,7 @@ function editProgram(p){
 }
 function applicationCardActions(card,application){
  button('View application',()=>viewApplication(application.id),card);
- if(me.role==='ADMIN'&&application.decision==='UNDECIDED'){
+ if(['ADMIN','ADVISOR'].includes(me.role)&&application.decision==='UNDECIDED'){
   button('Edit application',()=>api(`/api/applications/${application.id}`).then(editApplication),card,true);
  }
  button('Status and messages',()=>applicationStatus(application.id),card,true);
@@ -109,7 +109,7 @@ function applicationCardActions(card,application){
   button('Recommendation letters',()=>letters(application.id),card,true);
   button('Review progress',()=>reviews(application.id),card,true);
  }
- if(me.role==='REVIEWER'){button('Submit review',()=>editReview(application.id),card);}
+ if(['ADMIN','ADVISOR','REVIEWER'].includes(me.role)){button('Submit review',()=>editReview(application.id),card);}
  if(['ADMIN','ADVISOR'].includes(me.role)){button('Communicate status',()=>communicate(application.id),card,true);}
  if(me.role==='ADMIN'){button('Status / final decision',()=>decisionForm(application.id),card,true);}
 }
@@ -138,7 +138,7 @@ async function filterApplications(){
   +filterSelect('campus','Campus',['Main','Online','Distance'])
   +filterSelect('term','Term',terms)
   +filterSelectPairs('status','Application status',[['IN_PROCESS','Pending / In Process'],['SUBMITTED','Submitted'],['IN_REVIEW','In Review']])
-  +filterSelectPairs('decision','Decision',[['UNDECIDED','Undecided'],['ADMIT','Admitted'],['DENY','Denied'],['DEFER','Deferred']])
+  +filterSelectPairs('decision','Decision',[['UNDECIDED','Undecided'],['RECOMMEND','Department recommends'],['ADMIT','Admitted'],['DENY','Denied'],['DEFER','Deferred'],['INTENT_TO_MATRICULATE','Intent to Matriculate']])
   +'</div>';
  form(html,'Apply filters',async filters=>{
   const query=new URLSearchParams(Object.entries(filters).filter(([,value])=>String(value||'').trim()!=='')).toString();
@@ -252,6 +252,7 @@ async function users(){
   const c=document.createElement('article');c.className='card';
   c.innerHTML=`<h2>${esc(u.first_name)} ${esc(u.last_name)} <small>(${esc(u.username)})</small></h2><p>${esc({APPROVED:'Enabled',PENDING:'Pending approval',REJECTED:'Rejected'}[u.approval_status])} · ${esc(u.role)} · Failed logins: ${u.failures}</p>`;
   view.append(c);
+  if(me.role==='IT'&&['ADMIN','IT'].includes(u.role))continue;
   if(u.approval_status==='PENDING'){
    for(const [decision,label] of [['APPROVE','Approve'],['REJECT','Reject']]){
     button(label,async()=>{await api(`/api/users/${u.id}/review`,{decision},'POST');await users();say(`${u.username}: account ${decision==='APPROVE'?'approved':'rejected'}.`);},c);
@@ -267,7 +268,7 @@ async function reviewHistory(u){
  for(const r of records){const p=document.createElement('p');p.textContent=`${r.decision==='APPROVE'?'Approved':'Rejected'} by ${r.administrator} · ${timestamp(r.created_at)}`;view.append(p);}
  button('Back to users',users);
 }
-function editUser(u){heading('Manage '+u.username,'Only administrators can change roles or approve accounts.');form('<div class="fields">'+field('first_name','First name',u.first_name,'text',true)+field('last_name','Last name',u.last_name,'text',true)+field('email','Email',u.email,'email',true)+field('phone','Phone',u.phone,'text',true)+select('role','Role',['STUDENT','APPLICANT','ADMIN','ADVISOR','REVIEWER','IT','REFERENCE'],u.role)+select('approved','Account approved',['false','true'],String(u.approved))+select('unlock','Reset login/recovery lockout',['false','true'],'false')+field('password','Optional new password','','password')+'</div>','Save user',async d=>{await api('/api/users/'+u.id,d,'POST');await users();say('User updated.');});}
+function editUser(u){heading('Manage '+u.username,'Administrators change roles. Authorized IT staff can update nonprivileged accounts.');form('<div class="fields">'+field('first_name','First name',u.first_name,'text',true)+field('last_name','Last name',u.last_name,'text',true)+field('email','Email',u.email,'email',true)+field('phone','Phone',u.phone,'text',true)+select('role','Role',['STUDENT','APPLICANT','ADMIN','ADVISOR','REVIEWER','IT','REFERENCE'],u.role)+select('approved','Account approved',['false','true'],String(u.approved))+select('unlock','Reset login/recovery lockout',['false','true'],'false')+field('net_id','NetID',u.net_id)+field('password','Optional new password','','password')+'</div>','Save user',async d=>{await api('/api/users/'+u.id,d,'POST');await users();say('User updated.');});}
 async function home(){
  if(me.role==='REFERENCE')return referenceLetter();
  if(me.role==='IT')return support();
@@ -381,7 +382,7 @@ async function reports(){
   +filterSelect('campus','Campus',['Main','Online','Distance'])
   +filterSelect('term','Term',terms)
   +filterSelectPairs('status','Application status',[['IN_PROCESS','Pending / In Process'],['SUBMITTED','Submitted'],['IN_REVIEW','In Review']])
-  +filterSelectPairs('decision','Decision',[['UNDECIDED','Undecided'],['ADMIT','Admitted'],['DENY','Denied'],['DEFER','Deferred']])
+  +filterSelectPairs('decision','Decision',[['UNDECIDED','Undecided'],['RECOMMEND','Department recommends'],['ADMIT','Admitted'],['DENY','Denied'],['DEFER','Deferred'],['INTENT_TO_MATRICULATE','Intent to Matriculate']])
   +'</div>';
  const submit=document.createElement('button');submit.textContent='Generate report';f.append(submit);section.append(f);
  const results=document.createElement('section');view.append(results);
@@ -405,11 +406,11 @@ async function reports(){
 async function reviews(id){
  const rows=await api(`/api/applications/${id}/reviews`);heading('Review progress for application #'+id,'Review recommendations are separate from final admission decisions.');
  if(!rows.length)view.insertAdjacentHTML('beforeend','<p>No reviews available.</p>');
- for(const r of rows){const c=document.createElement('article');c.className='card';c.innerHTML=`<h2>${esc(r.username||'Reviewer #'+r.reviewer_id)}</h2><p>${esc(r.review_status)} · ${esc(r.recommendation||'No recommendation yet')}</p><p>${esc(r.comments)}</p>`;view.append(c);}
+ for(const r of rows){const c=document.createElement('article');c.className='card';c.innerHTML=`<h2>${esc(r.username||'Reviewer #'+r.reviewer_id)}</h2><p>${esc(r.review_status)} · ${esc(r.recommendation||'No recommendation yet')}</p><p>${esc(r.comments)}</p><p>Due: ${esc(r.due_date||'Not scheduled')}</p>`;view.append(c);}
  button('Back to applications',applications);
 }
 async function editReview(id){
- const rows=await api(`/api/applications/${id}/reviews`),r=rows[0]||{};
+ const rows=await api(`/api/applications/${id}/reviews`),r=rows.find(row=>row.reviewer_id===me.id)||{};
  heading('Review application #'+id,'Your review cannot change the final admission decision.');
  form(area('comments','Review comments',r.comments)+select('recommendation','Recommendation',['RECOMMEND','DO_NOT_RECOMMEND','DEFER'],r.recommendation)+select('review_status','Review status',['IN_PROGRESS','COMPLETED'],r.review_status),'Save review',async data=>{await api(`/api/applications/${id}/reviews`,data,'POST');await reviews(id);say('Review saved.');});
 }
@@ -432,7 +433,7 @@ async function viewApplication(id){
  for(const [name,value] of Object.entries(details)){
   const p=document.createElement('p');p.textContent=`${labels[name]||name.replaceAll('_',' ')}: ${typeof value==='object'?JSON.stringify(value,null,2):value}`;view.append(p);
  }
- if(['ADMIN','STUDENT','APPLICANT'].includes(me.role)&&a.decision==='UNDECIDED')button('Edit application',()=>editApplication(a));
+ if(['ADMIN','ADVISOR','STUDENT','APPLICANT'].includes(me.role)&&a.decision==='UNDECIDED')button('Edit application',()=>editApplication(a));
  await supportingFiles(a,view);
  button('Back to applications',applications);
 }
@@ -560,7 +561,7 @@ function inputValue(value){return value==='true'?true:value==='false'?false:valu
 function recordEditor(where,title,records,columns,max){
  const section=document.createElement('fieldset');section.innerHTML=`<legend>${esc(title)}</legend>`;where.append(section);
  const rows=document.createElement('div');section.append(rows);
- function add(record={}){if(rows.children.length>=max){say(`Maximum ${max} records.`,'error');return;}const row=document.createElement('fieldset');row.originalRecord=record;row.innerHTML='<div class="fields">'+columns.map(([key,label,type])=>field(key,label,record[key]??'',type||'text')).join('')+'</div>';rows.append(row);button('Remove',()=>row.remove(),row,true);}
+ function add(record={}){if(rows.children.length>=max){say(`Maximum ${max} records.`,'error');return;}const row=document.createElement('fieldset');row.originalRecord=record;row.dataset.recordRow='true';row.innerHTML='<div class="fields">'+columns.map(([key,label,type])=>field(key,label,record[key]??'',type||'text')).join('')+'</div>';for(const control of row.querySelectorAll('input'))control.removeAttribute('id');rows.append(row);button('Remove',()=>row.remove(),row,true);}
  for(const record of records)add(record);
  button('Add '+title.toLowerCase().replace(/s$/,''),()=>add(),section,true);
  return ()=>Array.from(rows.children).map(row=>({...row.originalRecord,...Object.fromEntries(Array.from(row.querySelectorAll('input')).map(el=>[el.name,el.value]))}));
@@ -586,7 +587,7 @@ async function editApplication(a){
  function updateConditions(){for(const {q,box,control} of answerControls){box.hidden=Boolean(q.when)&&inputValue(f.elements.namedItem(q.when.field)?.value)!==q.when.equals;control.disabled=box.hidden;}}
  f.addEventListener('change',updateConditions);updateConditions();
  const errors=document.createElement('div');errors.setAttribute('role','alert');f.append(errors);
- function values(){const result={...d};for(const el of f.querySelectorAll('input,select,textarea')){if(personal.some(([key])=>key===el.name)||['ethnicity','military','tuition','international','statement','has_sponsor','sponsor_name','sponsor_contact','has_ta_ra','ta_ra_details','requires_funding','tuition_scholarship_sufficient','english_test_date','english_score','supplemental'].includes(el.name))result[el.name]=inputValue(el.value);}
+ function values(){const result={...d};for(const el of f.querySelectorAll('input,select,textarea')){if(el.closest('[data-record-row]'))continue;if(personal.some(([key])=>key===el.name)||['ethnicity','military','tuition','international','statement','has_sponsor','sponsor_name','sponsor_contact','has_ta_ra','ta_ra_details','requires_funding','tuition_scholarship_sufficient','english_test_date','english_score','supplemental'].includes(el.name))result[el.name]=inputValue(el.value);}
  result.education=getEducation().map(row=>{if(row.gpa_scale==='')delete row.gpa_scale;return row;});result.reference_contacts=getReferences();result.answers={...(d.answers||{})};for(const {q,control} of answerControls){if(control.disabled)continue;result.answers[q.id]=q.type==='NUMBER'&&control.value!==''?Number(control.value):q.type==='BOOLEAN'?inputValue(control.value):control.value;}return result;}
  async function persist(submit){errors.replaceChildren();try{const result=await api(`/api/applications/${a.id}`+(submit?'/submit':''),values(),'POST');if(submit){submissionConfirmation(result);say('Application submitted.');}else say('Draft saved.');}catch(e){const list=document.createElement('ul');for(const message of e.errors||[e.message]){const li=document.createElement('li');li.textContent=message;list.append(li);}errors.append(list);errors.scrollIntoView?.({block:'center'});say(e.message,'error');}}
  const save=document.createElement('button');save.type='submit';save.textContent='Save draft';f.append(save);f.onsubmit=async event=>{event.preventDefault();save.disabled=true;try{await persist(false);}finally{save.disabled=false;}};
@@ -597,7 +598,7 @@ async function editApplication(a){
 async function supportingFiles(a,where){
  const section=document.createElement('section');section.className='card';section.innerHTML='<h2>Supporting documents</h2><p>PDF, DOC or DOCX; maximum 10 MB. Transcript and resume are required; international applicants also need English test evidence.</p>';where.append(section);
  const list=document.createElement('div');section.append(list);
- const editable=['ADMIN','STUDENT','APPLICANT'].includes(me.role)&&a.decision==='UNDECIDED';
+ const editable=['ADMIN','ADVISOR','STUDENT','APPLICANT'].includes(me.role)&&a.decision==='UNDECIDED';
  const upload=document.createElement('form');
  if(editable){upload.innerHTML=select('document_type','Document category',['TRANSCRIPT','RESUME','ESSAY','ENGLISH_TEST'],'TRANSCRIPT')+'<label>File<input name="file" type="file" accept=".pdf,.doc,.docx" required></label><label>Replace existing file (optional)<select name="replace_id"><option value="">Add new file</option></select></label><button>Upload file</button>';section.append(upload);upload.onsubmit=async event=>{event.preventDefault();const b=upload.querySelector('button');b.disabled=true;try{const data=new FormData(upload);if(!data.get('replace_id'))data.delete('replace_id');await apiMultipart(`/api/applications/${a.id}/documents`,'POST',data);upload.reset();await refresh();say('File uploaded.');}catch(e){say(e.message,'error');}finally{b.disabled=false;}};}
  async function refresh(){const files=await api(`/api/applications/${a.id}/documents`);list.replaceChildren();if(editable)upload.elements.namedItem('replace_id').innerHTML='<option value="">Add new file</option>'+files.map(file=>option(String(file.id),file.file_name)).join('');if(!files.length)list.textContent='No files uploaded.';
@@ -614,3 +615,4 @@ async function programRequirements(p){
  const submit=document.createElement('button');submit.textContent='Save requirements';f.append(submit);f.onsubmit=async event=>{event.preventDefault();submit.disabled=true;try{const values=Object.fromEntries(new FormData(f));const definitions=Array.from(rows.children).map(row=>{const get=name=>row.querySelector(`[name="${name}"]`).value;const q={id:get('id'),label:get('label'),type:get('type'),required:get('required')==='true'};if(q.type==='CHOICE')q.options=get('options').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);for(const key of q.type==='NUMBER'?['min','max']:q.type==='TEXT'?['max_length']:[])if(get(key)!=='')q[key]=Number(get(key));if(get('condition'))q.when={field:get('condition'),equals:get('equals')==='true'};return q;});await api(`/api/programs/${p.id}/requirements`,{tuition_resident:values.tuition_resident||null,tuition_nonresident:values.tuition_nonresident||null,other_requirements:values.other_requirements,required_documents:Array.from(f.querySelectorAll('[name=document]:checked')).map(el=>el.value),question_definitions:definitions},'PUT');say('Requirements saved.');}catch(e){say(e.message,'error');}finally{submit.disabled=false;}};button('Back to programs',catalog,view,true);
 }
 function changeOwnPassword(){heading('Change password','After saving, sign in again with your new password.');form(field('current_password','Current password','','password',true)+field('password','New password (12+ characters)','','password',true),'Save password',async values=>{await api('/api/me/password',values,'POST');me=null;csrf=null;navigation();login();say('Password changed. Sign in again.');});}
+

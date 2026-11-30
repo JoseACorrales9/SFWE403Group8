@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # MVP 1 / MVP 2 manual acceptance test plan
 
 Use fictional applicant and recommender information. Do not use real student records, personal documents, or real passwords. These checks are for the local course prototype.
@@ -57,3 +59,4 @@ Use fictional applicant and recommender information. Do not use real student rec
 - Capture the Jira issue key, current status, story points, fix version, assignee and pull request link for each story.
 - Mark a story Done only after its acceptance criteria are verified and its code is merged.
 - Record any failed check as a defect or remaining backlog item rather than treating it as completed.
+

@@ -20,7 +20,7 @@ class AdmissionsTests {
  Map<String,String> registration(String name){return Map.of("username",name,"password","Test-password-403","first_name","Test","last_name","Applicant","email","test@example.test","phone","555-0100","question1","First question?","answer1","answerone","question2","Second question?","answer2","answertwo");}
  void create(String name){s.register(registration(name));}
  void enable(String name){s.database().update("UPDATE accounts SET approved=TRUE WHERE username=?",name);}
- @BeforeEach void clean(){s.database().update("DELETE FROM application_documents");s.database().update("DELETE FROM invitation_deliveries");s.database().update("DELETE FROM recommendation_invitation_details");s.database().update("DELETE FROM application_requests");s.database().update("DELETE FROM application_reviews");s.database().update("DELETE FROM recommendation_letters");s.database().update("DELETE FROM application_reviewers");s.database().update("DELETE FROM program_advisors");s.database().update("DELETE FROM invitations");s.database().update("DELETE FROM messages");s.database().update("DELETE FROM applications");s.database().update("DELETE FROM account_reviews");s.database().update("DELETE FROM accounts WHERE username<>'admin'");}
+ @BeforeEach void clean(){for(String table:List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets"))s.database().update("DELETE FROM "+table);s.database().update("DELETE FROM application_documents");s.database().update("DELETE FROM invitation_deliveries");s.database().update("DELETE FROM recommendation_invitation_details");s.database().update("DELETE FROM application_requests");s.database().update("DELETE FROM application_reviews");s.database().update("DELETE FROM recommendation_letters");s.database().update("DELETE FROM application_reviewers");s.database().update("DELETE FROM program_advisors");s.database().update("DELETE FROM invitations");s.database().update("DELETE FROM messages");s.database().update("DELETE FROM applications");s.database().update("DELETE FROM account_reviews");s.database().update("DELETE FROM accounts WHERE username<>'admin'");}
  @Test void registrationIsPendingAndHashesSecrets(){create("alice");var u=s.account("alice");assertEquals("STUDENT",u.get("role"));assertEquals(false,u.get("approved"));assertNotEquals("Test-password-403",u.get("password_hash"));assertTrue(s.passwordEncoder().matches("answerone",(String)u.get("answer1")));assertThrows(BadCredentialsException.class,()->s.authenticate("alice","Test-password-403"));}
  @Test void fifthFailureLocksEvenCorrectPassword(){create("alice");enable("alice");for(int i=0;i<5;i++)assertThrows(BadCredentialsException.class,()->s.authenticate("alice","wrong"));assertEquals(5,s.account("alice").get("failures"));assertThrows(BadCredentialsException.class,()->s.authenticate("alice","Test-password-403"));}
  @Test void successfulLoginClearsFailures(){create("alice");enable("alice");assertThrows(BadCredentialsException.class,()->s.authenticate("alice","wrong"));s.authenticate("alice","Test-password-403");assertEquals(0,s.account("alice").get("failures"));}
@@ -69,7 +69,7 @@ class AdmissionsTests {
   mvc.perform(post(path+"/review").with(csrf()).contentType("application/json").content("{\"decision\":\"APPROVE\"}")).andExpect(status().isUnauthorized());
   mvc.perform(get(path+"/reviews")).andExpect(status().isUnauthorized());
   mvc.perform(post(path+"/review").with(user("admin")).contentType("application/json").content("{\"decision\":\"APPROVE\"}")).andExpect(status().isForbidden());
-  for(String role:List.of("APPLICANT","ADVISOR","REVIEWER","IT","REFERENCE")){
+  for(String role:List.of("APPLICANT","ADVISOR","REVIEWER","REFERENCE")){
    s.database().update("UPDATE accounts SET role=? WHERE username='actor'",role);
    for(String decision:List.of("APPROVE","REJECT"))mvc.perform(post(path+"/review").with(user("actor").roles("ADMIN")).with(csrf()).contentType("application/json").content("{\"decision\":\""+decision+"\"}")).andExpect(status().isForbidden());
    mvc.perform(get(path+"/reviews").with(user("actor"))).andExpect(status().isForbidden());
@@ -184,3 +184,4 @@ class AdmissionsTests {
   assertEquals(3,s.database().queryForObject("SELECT COUNT(*) FROM programs",Integer.class));
  }
 }
+

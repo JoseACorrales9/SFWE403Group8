@@ -68,6 +68,10 @@ public class ApplicationValidationService {
         if (Boolean.TRUE.equals(bool(f.get("international")))) required.add("ENGLISH_TEST");
         var uploaded = db.queryForList("SELECT DISTINCT document_type FROM application_documents WHERE application_id=?", String.class, applicationId);
         required.stream().sorted().filter(type -> !uploaded.contains(type)).forEach(type -> error(errors, "documents." + type, "Upload a " + type + " supporting document."));
+        if(f.get("education") instanceof List<?> education && education.size()>1){
+            var associated=db.queryForList("SELECT DISTINCT education_index FROM education_transcripts WHERE application_id=?",Integer.class,applicationId);
+            for(int i=0;i<education.size();i++)if(!associated.contains(i))error(errors,"education."+i+".transcript","Associate an official transcript with education record "+(i+1)+".");
+        }
         return errors;
     }
 
@@ -164,3 +168,4 @@ public class ApplicationValidationService {
     }
     private static void error(List<FieldError> errors, String field, String message) { errors.add(new FieldError(field, message)); }
 }
+

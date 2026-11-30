@@ -25,3 +25,4 @@ public class RecommendationInvitationController {
     @GetMapping("/reference/invitation")
     Map<String,Object> own(Principal p) { return invitations.ownInvitation(accounts.active(p.getName())); }
 }
+

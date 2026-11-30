@@ -86,7 +86,9 @@ public class ApplicationDocumentService {
         writable(id, actor); removeRow(id, documentId); touch(id);
     }
     private void removeRow(long id, long documentId) {
+        db.update("DELETE FROM education_transcripts WHERE application_id=? AND document_id=?",id,documentId);
         if (db.update("DELETE FROM application_documents WHERE id=? AND application_id=?", documentId, id) != 1) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
     }
     private void touch(long id) { db.update("UPDATE applications SET updated_at=CURRENT_TIMESTAMP WHERE id=?", id); }
 }
+

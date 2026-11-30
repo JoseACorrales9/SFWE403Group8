@@ -30,3 +30,4 @@ public class ApplicationDocumentController {
     @DeleteMapping("/{documentId}")
     public void delete(Principal p, @PathVariable long id, @PathVariable long documentId) { documents.delete(id, documentId, accounts.active(p.getName())); }
 }
+

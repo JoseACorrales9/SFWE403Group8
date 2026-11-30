@@ -1,0 +1,15 @@
+{
+  "name": "ua-gdas-ui-checks",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "test": "node --test src/test/js/*.test.cjs",
+    "test:dom": "node src/test/dom/input-forms.cjs"
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

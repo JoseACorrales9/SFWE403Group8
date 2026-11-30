@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # GDAS-026 / SXFT8-40: application status and messages
 
 The existing application list already enforced ownership and displayed raw status/decision codes. Messages were shown in a notice banner. This increment adds a student landing dashboard, program and response deadlines, structured requests for information and a timestamped message history.
@@ -50,3 +52,4 @@ The `messages` table is for applicant-facing correspondence/system messages. Int
 `ApplicantDashboardTests` covers ownership and legacy roles, empty results, current canonical state/decision labels, request dates/resolution/history, deadline boundaries, explicit response fields, denial of private review/letter access, absence of internal text across applicant read routes, assigned-advisor restrictions, invalid inputs, pending/locked accounts and CSRF.
 
 Run Java verification with `mvn verify`. Run the dependency-free UI behavior checks with `node --test src/test/js/dashboard.test.cjs`. The Node tests use a simulated DOM and cover landing navigation, empty/final states, deadline rendering, message ordering/escaping, and staff create/resolve controls. They do not replace manual browser layout/accessibility checks.
+

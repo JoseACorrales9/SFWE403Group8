@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # Sprint traceability — version 0.1
 
 Sources: the two sprint screenshots supplied by Jose, the full SXFT8 board PDF and UA-GDAS ConOps/Requirements. Issue titles are visible; full Jira descriptions and acceptance criteria were not supplied. No Jira status has been changed. “Implemented” below means this increment contains code, not instructor acceptance.
@@ -88,3 +90,4 @@ Still outstanding or requiring confirmation:
 - The full Jira issue descriptions and acceptance criteria were not included in this source package. Confirm each Jira story's release assignment and acceptance criteria before marking it Done.
 
 No Jira statuses or remote GitHub branches were changed by this local source update.
+

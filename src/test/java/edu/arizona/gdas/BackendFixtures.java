@@ -23,3 +23,4 @@ final class BackendFixtures {
         for (String type : List.of("TRANSCRIPT", "RESUME")) mvc.perform(multipart("/api/applications/" + id + "/documents").file(pdf(type + ".pdf")).param("document_type", type).with(user(username)).with(csrf())).andExpect(status().isOk());
     }
 }
+

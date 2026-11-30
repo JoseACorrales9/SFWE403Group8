@@ -7,3 +7,4 @@ import java.security.Principal;
 public record AccountPrincipal(String username, String credentialVersion) implements Principal, Serializable {
     @Override public String getName() { return username; }
 }
+

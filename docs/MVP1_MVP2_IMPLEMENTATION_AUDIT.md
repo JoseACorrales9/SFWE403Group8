@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # MVP 1 / MVP 2 implementation audit
 
 Date: 2026-10-29  
@@ -37,3 +39,4 @@ This audit compares the uploaded source package with the MVP feature list discus
 5. Student applications support draft saves and atomic final submission, with expanded server-side checks; the baseline browser form needs the new API fields and file controls.
 6. Historical results below predate the current backend increment. Current automated results are in BACKEND_TEST_RESULTS.md; new UI/browser acceptance remains separate.
 7. This package does not update Jira, push commits, merge branches or change issue statuses. The team must review the Jira acceptance criteria and update the remote project separately.
+

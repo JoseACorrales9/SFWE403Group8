@@ -39,3 +39,4 @@ public class ApplicantDashboardController {
         dashboard.resolveRequest(actor(p), id, requestId);
     }
 }
+

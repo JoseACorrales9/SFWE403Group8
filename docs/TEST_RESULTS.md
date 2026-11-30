@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 > Historical test report. Current backend increment verification is in [BACKEND_TEST_RESULTS.md](BACKEND_TEST_RESULTS.md).
 
 # Verification status after 2026-10-29 MVP scope update
@@ -50,3 +52,4 @@ The results below are historical results from earlier source snapshots. Applicat
 - Packaged server HTTP smoke check: home page and CSRF endpoint passed.
 
 Automated coverage is scoped to the tests described in SPRINT_STATUS.md. No coverage percentage is claimed. Full browser interaction, cross-browser rendering and real email delivery have not been verified. Windows setup commands are provided but were not executed in this Linux environment.
+

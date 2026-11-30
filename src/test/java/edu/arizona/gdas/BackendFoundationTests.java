@@ -26,7 +26,7 @@ class BackendFoundationTests {
 
     @BeforeEach void setup() {
         var db = accounts.database();
-        for (String table : List.of("application_documents", "recommendation_letter_attachments", "invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers", "program_advisors", "invitations", "messages", "applications", "account_reviews")) db.update("DELETE FROM " + table);
+        for (String table : List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","application_documents", "recommendation_letter_attachments", "invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers", "program_advisors", "invitations", "messages", "applications", "account_reviews")) db.update("DELETE FROM " + table);
         db.update("DELETE FROM accounts WHERE username<>'admin'");
         for (String name : List.of("alice", "bob", "advisor", "reviewer", "support", "reference")) {
             accounts.register(Map.of("username", name, "password", "Test-password-403", "first_name", "Test", "last_name", "Person", "email", name + "@example.test", "phone", "555-0100", "question1", "One?", "answer1", "one", "question2", "Two?", "answer2", "two"));
@@ -71,7 +71,7 @@ class BackendFoundationTests {
         assertEquals(90, accounts.database().queryForObject("SELECT fee FROM programs WHERE id=?", java.math.BigDecimal.class, program).intValue());
         for (String name : List.of("alice", "reviewer", "support", "reference")) configure(name, program, body).andExpect(status().isForbidden());
         configure("advisor", otherProgram, body).andExpect(status().isForbidden());
-        read("advisor", requirements(otherProgram)).andExpect(status().isNotFound());
+        read("advisor", requirements(otherProgram)).andExpect(status().isOk());
         configure("admin", program, Map.of("other_requirements", "Changed only this field")).andExpect(jsonPath("$.tuition_nonresident").value(1200));
         read("alice", "/api/applications/" + application).andExpect(jsonPath("$.tuition_resident").value(523.45));
     }
@@ -103,7 +103,7 @@ class BackendFoundationTests {
 
     @Test void documentMutationsRespectOwnershipCsrfFinalDecisionAndSafeReplacement() throws Exception {
         long id = upload("RESUME");
-        for (String name : List.of("bob", "advisor", "reviewer", "reference", "support")) upload(name, application, "RESUME", BackendFixtures.pdf("x.pdf"), id).andExpect(status().isForbidden());
+        for (String name : List.of("bob", "reviewer", "reference", "support")) upload(name, application, "RESUME", BackendFixtures.pdf("x.pdf"), id).andExpect(status().isForbidden());
         upload("alice", application, "RESUME", new MockMultipartFile("file", "bad.pdf", "application/pdf", "bad".getBytes()), id).andExpect(status().isBadRequest());
         read("alice", docs(application) + "/" + id).andExpect(status().isOk());
         upload("alice", application, "RESUME", BackendFixtures.pdf("good.pdf"), id).andExpect(status().isOk());
@@ -160,6 +160,10 @@ class BackendFoundationTests {
         var fields = BackendFixtures.completeApplication();
         var education = new ArrayList<Object>((List<?>) fields.get("education")); education.add(Map.of("degree", "MS", "university", "Other University", "degree_type", "Masters", "credits", 30, "degree_start", "2026-08-01", "degree_received", "2028-05-01", "gpa", "4.0")); fields.put("education", education);
         BackendFixtures.supportingDocuments(mvc, "alice", application);
+        write("alice","/api/applications/"+application,fields).andExpect(status().isOk());
+        submit(fields).andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors[0].field").value("education.0.transcript"));
+        long transcript=accounts.database().queryForObject("SELECT id FROM application_documents WHERE application_id=? AND document_type='TRANSCRIPT'",Long.class,application);
+        for(int i=0;i<2;i++)write("alice","/api/applications/"+application+"/transcripts",Map.of("education_index",String.valueOf(i),"document_id",String.valueOf(transcript))).andExpect(status().isOk());
         submit(fields).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("SUBMITTED"));
         assertEquals(0, accounts.database().queryForObject("SELECT COUNT(*) FROM recommendation_letters", Integer.class));
         assertEquals(2, json.readTree(accounts.database().queryForObject("SELECT details FROM applications WHERE id=?", String.class, application)).get("education").size());
@@ -268,3 +272,4 @@ class BackendFoundationTests {
         assertEquals("{}", accounts.database().queryForObject("SELECT details FROM applications WHERE id=?", String.class, application));
     }
 }
+

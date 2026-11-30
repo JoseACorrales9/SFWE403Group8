@@ -1,0 +1,149 @@
+package edu.arizona.gdas;
+
+import java.util.*;
+import java.time.*;
+import java.util.concurrent.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.*;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
+
+@SpringBootTest(properties={"GDAS_ADMIN_PASSWORD=Test-bootstrap-password","gdas.mail.mode=preview","spring.datasource.url=jdbc:h2:mem:lifecycle;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1"})
+@AutoConfigureMockMvc
+class LifecycleTests {
+ @Autowired AdmissionsService accounts;@Autowired LifecycleService lifecycle;@Autowired ApplicationSearchService search;
+ @Autowired NotificationService notifications;@Autowired JdbcTemplate db;@Autowired MockMvc mvc;@Autowired ObjectMapper json;@Autowired PlatformTransactionManager tx;
+ long application,otherApplication,program;
+ @BeforeEach void setup() throws Exception {
+  for(String table:List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","application_documents","recommendation_letter_attachments","invitation_deliveries","recommendation_invitation_details","application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
+  db.update("DELETE FROM accounts WHERE username<>'admin'");
+  for(var entry:Map.of("alice","STUDENT","bob","STUDENT","advisor","ADVISOR","reviewer","REVIEWER","otherreviewer","REVIEWER","support","IT").entrySet()){
+   accounts.register(Map.of("username",entry.getKey(),"password","Lifecycle-test-password","first_name",entry.getKey(),"last_name","Test","email",entry.getKey()+"@example.test","phone","555-0101","question1","One?","answer1","One","question2","Two?","answer2","Two"));
+   db.update("UPDATE accounts SET role=?,approved=TRUE WHERE username=?",entry.getValue(),entry.getKey());
+  }
+  program=db.queryForObject("SELECT MIN(id) FROM programs",Long.class);
+  db.update("UPDATE programs SET deadline=?,tuition_resident=500,tuition_nonresident=1200 WHERE id=?",LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(60),program);
+  application=create("alice",program);otherApplication=create("bob",program);
+  db.update("INSERT INTO program_advisors(program_id,account_id) VALUES(?,?)",program,id("advisor"));
+  db.update("INSERT INTO application_reviewers(application_id,account_id) VALUES(?,?)",application,id("reviewer"));
+  write("alice",path()+"",BackendFixtures.completeApplication()).andExpect(status().isOk());
+  BackendFixtures.supportingDocuments(mvc,"alice",application);
+ }
+ long id(String name){return ((Number)accounts.account(name).get("id")).longValue();}
+ long create(String name,long program) throws Exception {return json.readTree(write(name,"/api/applications",Map.of("program_id",String.valueOf(program))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();}
+ String path(){return "/api/applications/"+application;}
+ ResultActions write(String name,String path,Object input) throws Exception{return mvc.perform(post(path).with(user(name)).with(csrf()).contentType("application/json").content(json.writeValueAsString(input)));}
+ ResultActions read(String name,String path) throws Exception{return mvc.perform(get(path).with(user(name)));}
+ void submitted() throws Exception{write("alice",path()+"/submit",Map.of()).andExpect(status().isOk());}
+ void admitted() throws Exception{submitted();write("advisor",path()+"/department-decision",Map.of("decision","RECOMMEND")).andExpect(status().isOk());write("admin",path()+"/decision",Map.of("decision","ADMIT")).andExpect(status().isOk());}
+ @Test void acceptanceCreatesExactlyOneStudentAndRegistrarEventWithSnapshot() throws Exception {
+  admitted();write("alice",path()+"/acceptance",Map.of("agreement","false")).andExpect(status().isBadRequest());
+  write("bob",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isForbidden());
+  write("reviewer",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isForbidden());
+  write("alice",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isOk()).andExpect(jsonPath("$.existing").value(false));
+  write("alice",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isOk()).andExpect(jsonPath("$.existing").value(true));
+  assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM admitted_students",Integer.class));assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM registrar_notifications",Integer.class));
+  var record=db.queryForMap("SELECT * FROM admitted_students");assertEquals(500,((java.math.BigDecimal)record.get("tuition_per_unit")).intValue());
+  var snapshot=json.readTree(record.get("details").toString());assertEquals("Alice Applicant",snapshot.get("full_name").asText());assertEquals(1,snapshot.get("education").size());assertEquals(1,snapshot.get("transcripts").size());
+  read("alice",path()+"/lifecycle").andExpect(jsonPath("$.intent").value(true)).andExpect(jsonPath("$.registrar").doesNotExist());
+  read("advisor",path()+"/lifecycle").andExpect(jsonPath("$.registrar[0].status").value("SIMULATED"));
+ }
+ @Test void concurrentAcceptanceIsIdempotent() throws Exception{
+  admitted();var actor=accounts.active("alice");var pool=Executors.newFixedThreadPool(2);try{var tasks=new ArrayList<Future<Map<String,Object>>>();for(int i=0;i<2;i++)tasks.add(pool.submit(()->lifecycle.accept(application,actor,Map.of("agreement","true"))));for(var task:tasks)assertTrue((Boolean)task.get(15,TimeUnit.SECONDS).get("intent"));}finally{pool.shutdownNow();}
+  assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM admitted_students",Integer.class));assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM registrar_notifications",Integer.class));
+ }
+ @Test void acceptanceRequiresAdmissionAndConfiguredTuition() throws Exception {
+  write("alice",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isBadRequest());admitted();db.update("UPDATE programs SET tuition_resident=NULL WHERE id=?",program);
+  write("alice",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isBadRequest());assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM admitted_students",Integer.class));assertFalse(db.queryForObject("SELECT intent FROM applications WHERE id=?",Boolean.class,application));
+ }
+ @Test void paymentIsSimulatedScopedAndIdempotentWithStaffOnlyWaivers() throws Exception{
+  write("bob",path()+"/payment",Map.of("status","SIMULATED_PAID")).andExpect(status().isForbidden());
+  write("alice",path()+"/payment",Map.of("status","WAIVED")).andExpect(status().isForbidden());
+  write("alice",path()+"/payment",Map.of("status","SIMULATED_PAID","card","4111111111111111")).andExpect(status().isBadRequest());
+  write("alice",path()+"/payment",Map.of("status","SIMULATED_PAID")).andExpect(status().isOk()).andExpect(jsonPath("$.reference").value(org.hamcrest.Matchers.startsWith("SIM-")));
+  write("alice",path()+"/payment",Map.of("status","SIMULATED_PAID")).andExpect(status().isOk());assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM application_payments",Integer.class));
+ }
+ @Test void privateConversationIsTwoWayAndCannotLeakIntoApplicantMessages() throws Exception {
+  write("reviewer",path()+"/staff-messages",Map.of("recipient_id",String.valueOf(id("advisor")),"body","Confidential concern")).andExpect(status().isOk());
+  write("advisor",path()+"/staff-messages",Map.of("recipient_id",String.valueOf(id("reviewer")),"body","Private response")).andExpect(status().isOk());
+  read("reviewer",path()+"/staff-messages").andExpect(jsonPath("$.length()").value(2));read("alice",path()+"/staff-messages").andExpect(status().isForbidden());read("otherreviewer",path()+"/staff-messages").andExpect(status().isForbidden());
+  assertFalse(read("alice",path()+"/messages").andReturn().getResponse().getContentAsString().contains("Confidential concern"));
+  assertEquals("PREVIEW",db.queryForObject("SELECT status FROM notification_outbox LIMIT 1",String.class));
+ }
+ @Test void reviewerReadinessAndRemindersHonorDeadlineCompletionAndCooldown() throws Exception {
+  String due=LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(3).toString();
+  write("advisor",path()+"/review-ready",Map.of("due_date",due)).andExpect(status().isBadRequest());submitted();
+  write("advisor",path()+"/review-ready",Map.of("due_date",due)).andExpect(status().isOk());
+  read("advisor",path()+"/reviews").andExpect(jsonPath("$[0].due_date").value(due));
+  write("advisor",path()+"/review-reminders",Map.of()).andExpect(jsonPath("$.queued").value(0));
+  db.update("UPDATE application_reviewers SET last_notified_at=? WHERE application_id=?",java.sql.Timestamp.from(Instant.now().minus(Duration.ofDays(2))),application);
+  write("advisor",path()+"/review-reminders",Map.of()).andExpect(jsonPath("$.queued").value(1));
+  db.update("UPDATE application_reviewers SET last_notified_at=NULL WHERE application_id=?",application);
+  write("reviewer",path()+"/reviews",Map.of("comments","Done","recommendation","RECOMMEND","review_status","COMPLETED")).andExpect(status().isOk());
+  write("advisor",path()+"/review-reminders",Map.of()).andExpect(jsonPath("$.queued").value(0));
+ }
+ @Test void finalLetterRequiresDepartmentDecisionAndSupportsPrintingAndMailTracking() throws Exception{
+  submitted();write("admin",path()+"/decision",Map.of("decision","ADMIT")).andExpect(status().isBadRequest());
+  write("advisor",path()+"/department-decision",Map.of("decision","DENY")).andExpect(status().isOk());
+  write("advisor",path()+"/decision",Map.of("decision","DENY")).andExpect(status().isForbidden());
+  write("admin",path()+"/decision",Map.of("decision","DENY")).andExpect(status().isOk());
+  read("alice",path()+"/decision-letter.txt").andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("123 Main Street")));
+  read("bob",path()+"/decision-letter").andExpect(status().isForbidden());
+  write("advisor",path()+"/decision-letter",Map.of("action","PRINTED")).andExpect(status().isOk());write("admin",path()+"/decision-letter",Map.of("action","MAILED")).andExpect(status().isOk());
+  read("admin",path()+"/lifecycle").andExpect(jsonPath("$.letters[0].printed_at").isNotEmpty()).andExpect(jsonPath("$.letters[0].mailed_at").isNotEmpty());
+  read("alice",path()+"/decision-letter").andExpect(jsonPath("$.decision").value("DENY"));
+ }
+ @Test void notificationOutboxRollsBackWithBusinessTransaction() {
+  assertThrows(IllegalStateException.class,()->new TransactionTemplate(tx).execute(status->{notifications.queue(application,id("advisor"),"alice@example.test","TEST","Subject","Body");throw new IllegalStateException("rollback");}));
+  assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM notification_outbox",Integer.class));
+ }
+ @Test void fullReportsSupportTypedFiltersProjectionAndConfidentiality() throws Exception {
+  submitted();write("alice",path()+"/payment",Map.of("status","SIMULATED_PAID")).andExpect(status().isOk());
+  read("advisor","/api/reports/applications?citizenship=US&education.gpa__gte=3.5&columns=id,education,payment,reference_contacts,details").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].education[0].gpa").value(3.8)).andExpect(jsonPath("$[0].payment.status").value("SIMULATED_PAID")).andExpect(jsonPath("$[0].reference_contacts.length()").value(3));
+  read("admin","/api/reports/applications?unknown=foo").andExpect(status().isBadRequest());read("admin","/api/reports/applications?columns=password_hash").andExpect(status().isBadRequest());
+  read("alice","/api/reports/applications").andExpect(status().isForbidden());
+  String csv=read("advisor","/api/reports/applications.csv?columns=id,education,payment").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();assertTrue(csv.startsWith("id,education,payment\r\n"));assertTrue(csv.contains("University of Arizona"));
+  db.update("DELETE FROM program_advisors WHERE account_id=?",id("advisor"));read("advisor","/api/reports/applications").andExpect(jsonPath("$.length()").value(0));
+ }
+ @Test void analyticsCountsEducationDemographicsAndIntentWithAssignmentScope() throws Exception{
+  admitted();write("alice",path()+"/acceptance",Map.of("agreement","true")).andExpect(status().isOk());
+  read("advisor","/api/reports/analytics?citizenship=US").andExpect(status().isOk()).andExpect(jsonPath("$.total").value(1)).andExpect(jsonPath("$.groups.prior_ua_degree.Yes").value(1)).andExpect(jsonPath("$.groups.prior_degree.Bachelors").value(1)).andExpect(jsonPath("$.groups.intent.true").value(1));
+  read("advisor","/api/reports/applications?decision=INTENT_TO_MATRICULATE").andExpect(jsonPath("$.length()").value(1));
+ }
+ @Test void applicationCampusAndTermAreSnapshots() throws Exception {
+  var before=db.queryForMap("SELECT campus,term FROM applications WHERE id=?",application);
+  db.update("UPDATE programs SET campus='Distance',term='Spring 2030' WHERE id=?",program);
+  read("alice",path()).andExpect(jsonPath("$.campus").value(before.get("campus"))).andExpect(jsonPath("$.term").value(before.get("term")));
+  read("alice","/api/dashboard").andExpect(jsonPath("$[0].term").value(before.get("term")));
+  write("alice",path(),Map.of("term","New term")).andExpect(status().isBadRequest());
+ }
+ @Test void transcriptAssociationsRejectOtherApplicationsAndDeleteCleanly() throws Exception{
+  long transcript=db.queryForObject("SELECT id FROM application_documents WHERE application_id=? AND document_type='TRANSCRIPT'",Long.class,application);
+  write("alice",path()+"/transcripts",Map.of("education_index","0","document_id",String.valueOf(transcript))).andExpect(status().isOk());
+  write("bob","/api/applications/"+otherApplication+"/transcripts",Map.of("education_index","0","document_id",String.valueOf(transcript))).andExpect(status().isBadRequest());
+  mvc.perform(delete(path()+"/documents/"+transcript).with(user("alice")).with(csrf())).andExpect(status().isOk());assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM education_transcripts",Integer.class));
+ }
+ @Test void itManagesContactNetidApprovalAndRetirementButCannotEscalatePrivileges() throws Exception {
+  var input=new LinkedHashMap<String,String>();input.putAll(Map.of("role","STUDENT","approved","true","first_name","New","last_name","Name","email","alice@example.test","phone","555","net_id","net123"));
+  write("support","/api/users/"+id("alice"),input).andExpect(status().isOk());assertEquals("net123",accounts.account("alice").get("net_id"));
+  input.put("role","ADMIN");write("support","/api/users/"+id("alice"),input).andExpect(status().isForbidden());
+  write("support","/api/users/"+id("admin")+"/review",Map.of("decision","REJECT")).andExpect(status().isForbidden());
+  write("support","/api/users/"+id("alice")+"/retire",Map.of()).andExpect(status().isOk());read("alice","/api/me").andExpect(status().isForbidden());assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM applications WHERE id=?",Integer.class,application));
+ }
+ @Test void supportTicketsAreOwnerScopedAndStaffResolvable() throws Exception{
+  write("alice","/api/support/tickets",Map.of("body","Need help")).andExpect(status().isOk());read("bob","/api/support/tickets").andExpect(jsonPath("$.length()").value(0));
+  long ticket=db.queryForObject("SELECT id FROM support_tickets",Long.class);write("support","/api/support/tickets/"+ticket,Map.of("response","Resolved")).andExpect(status().isOk());read("alice","/api/support/tickets").andExpect(jsonPath("$[0].response").value("Resolved"));
+ }
+ @Test void csrfProtectsAllNewMutationRoutes() throws Exception {
+  for(String suffix:List.of("/payment","/review-ready","/review-reminders","/department-decision","/acceptance","/staff-messages","/decision-letter","/transcripts"))mvc.perform(post(path()+suffix).with(user("admin")).contentType("application/json").content("{}")).andExpect(status().isForbidden());
+ }
+}

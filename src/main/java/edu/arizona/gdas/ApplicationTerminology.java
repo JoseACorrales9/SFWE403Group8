@@ -14,3 +14,4 @@ public final class ApplicationTerminology {
     public static String stateLabel(String code) { return STATES.getOrDefault(code, "Status unavailable"); }
     public static String decisionLabel(String code) { return DECISIONS.getOrDefault(code, "Decision unavailable"); }
 }
+

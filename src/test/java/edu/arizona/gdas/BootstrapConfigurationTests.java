@@ -18,3 +18,4 @@ class BootstrapConfigurationTests {
         verify(admissions, never()).register(anyMap());
     }
 }
+

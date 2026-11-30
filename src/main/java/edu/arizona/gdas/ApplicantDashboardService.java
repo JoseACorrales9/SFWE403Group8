@@ -15,15 +15,16 @@ import static edu.arizona.gdas.AdmissionsService.*;
 public class ApplicantDashboardService {
     private final JdbcTemplate db;
     private final AccessControl access;
+    private final NotificationService mail;
 
-    public ApplicantDashboardService(JdbcTemplate db, AccessControl access) {
+    public ApplicantDashboardService(JdbcTemplate db, AccessControl access, NotificationService mail) {
         this.db = db;
-        this.access = access;
+        this.access = access; this.mail=mail;
     }
 
     // Explicit applicant-facing fields: do not join internal reviews or recommendation letters.
     private static final String SUMMARY = "SELECT a.id,a.program_id,a.status,a.decision,a.updated_at,"
-        + "p.name AS program_name,p.term,p.campus,p.deadline AS program_deadline "
+        + "p.name AS program_name,a.term,a.campus,a.intent,a.accepted_at,p.deadline AS program_deadline "
         + "FROM applications a JOIN programs p ON p.id=a.program_id ";
 
     public List<Map<String, Object>> dashboard(Map<String, Object> actor) {
@@ -39,7 +40,7 @@ public class ApplicantDashboardService {
 
     private Map<String, Object> decorate(Map<String, Object> row) {
         var result = new LinkedHashMap<>(row);
-        result.put("status_label", ApplicationTerminology.stateLabel((String) row.get("status")));
+        result.put("status_label", Boolean.TRUE.equals(row.get("intent"))?"Intent to Matriculate":ApplicationTerminology.stateLabel((String) row.get("status")));
         result.put("decision_label", ApplicationTerminology.decisionLabel((String) row.get("decision")));
         result.put("deadline_state", deadlineState((Date) row.get("program_deadline")));
         long id = ((Number) row.get("id")).longValue();
@@ -91,6 +92,7 @@ public class ApplicantDashboardService {
         Date deadline = date.isEmpty() ? null : Date.valueOf(LocalDate.parse(date));
         db.update("INSERT INTO application_requests(application_id,body,due_date,created_by) VALUES(?,?,?,?)",
             applicationId, body, deadline, actor.get("id"));
+        mail.applicant(applicationId,actor,"INFORMATION_REQUEST","Additional application information requested",body+"\nDue: "+(deadline==null?"No deadline":deadline));
     }
 
     @Transactional
@@ -104,3 +106,4 @@ public class ApplicantDashboardService {
             actor.get("id"), requestId, applicationId);
     }
 }
+

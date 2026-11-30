@@ -23,7 +23,7 @@ class RoleAccessTests {
 
  @BeforeEach void setup(){
   var db=service.database();
-  for(String table:List.of("invitation_deliveries", "recommendation_invitation_details", "application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
+  for(String table:List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","invitation_deliveries", "recommendation_invitation_details", "application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
   db.update("DELETE FROM accounts WHERE username<>'admin'");
   for(String[] entry:new String[][]{{"alice","STUDENT"},{"bob","APPLICANT"},{"advisor","ADVISOR"},{"reviewer","REVIEWER"},{"support","IT"},{"referee","REFERENCE"},{"otherref","REFERENCE"}}){
    service.register(Map.of("username",entry[0],"password","Test-password-403","first_name","Test","last_name","Person","email",entry[0]+"@example.test","phone","555-0100","question1","First question?","answer1","first","question2","Second question?","answer2","second"));
@@ -66,13 +66,13 @@ class RoleAccessTests {
   read("alice","/api/applications/"+application1+"/letters").andExpect(status().isForbidden());
   read("alice","/api/applications/"+application1+"/reviews").andExpect(status().isForbidden());
  }
- @Test void advisorAccessIsScopedToProgramsAndDoesNotAllowDraftOrDecisionEdits() throws Exception{
-  read("advisor","/api/programs").andExpect(jsonPath("$.length()").value(0));assign("ADVISOR","advisor",program1,true);
-  read("advisor","/api/programs").andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(program1));
+ @Test void advisorCanCreateProgramsAndEditAssignedApplicationsWithoutFinalDecisions() throws Exception{
+  read("advisor","/api/programs").andExpect(jsonPath("$.length()").value(3));assign("ADVISOR","advisor",program1,true);
+  read("advisor","/api/programs").andExpect(jsonPath("$.length()").value(3));
   read("advisor","/api/applications").andExpect(jsonPath("$.length()").value(2));
   write("advisor","/api/programs",program(program1)).andExpect(status().isOk());
   write("advisor","/api/programs",program(program2)).andExpect(status().isForbidden());
-  var newProgram=program(program1);newProgram.remove("id");write("advisor","/api/programs",newProgram).andExpect(status().isForbidden());
+  var newProgram=program(program1);newProgram.remove("id");write("advisor","/api/programs",newProgram).andExpect(status().isOk());
   for(String suffix:List.of("","/messages","/reviews","/letters")){
    read("advisor","/api/applications/"+application1+suffix).andExpect(status().isOk());
    read("advisor","/api/applications/"+application2+suffix).andExpect(status().isForbidden());
@@ -80,14 +80,14 @@ class RoleAccessTests {
   write("advisor","/api/applications/"+application1+"/messages",Map.of("body","Your application is awaiting review.")).andExpect(status().isOk());
   read("alice","/api/applications/"+application1+"/messages").andExpect(jsonPath("$[0].body").value("Your application is awaiting review."));
   write("advisor","/api/applications/"+application2+"/messages",Map.of("body","Unauthorized")).andExpect(status().isForbidden());
-  write("advisor","/api/applications/"+application1,Map.of("full_name","Changed")).andExpect(status().isForbidden());
+  write("advisor","/api/applications/"+application1,Map.of("full_name","Changed")).andExpect(status().isOk());
   write("advisor","/api/applications/"+application2+"/invitations",Map.of("email","referee@example.test")).andExpect(status().isForbidden());
-  write("advisor","/api/applications/"+application1+"/reviews",review()).andExpect(status().isForbidden());
+  write("advisor","/api/applications/"+application1+"/reviews",review()).andExpect(status().isOk());
  }
  @Test void reviewerCanSubmitOnlyTheirAssignedReviewWithoutChangingAdmissionData() throws Exception{
   assign("REVIEWER","reviewer",application1,true);assign("ADVISOR","advisor",program1,true);
   read("reviewer","/api/applications").andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(application1));
-  read("reviewer","/api/programs").andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(program1));
+  read("reviewer","/api/programs").andExpect(jsonPath("$.length()").value(3));
   for(long unauthorized:List.of(application2,application3)){
    for(String suffix:List.of("","/messages","/reviews","/letters"))read("reviewer","/api/applications/"+unauthorized+suffix).andExpect(status().isForbidden());
    write("reviewer","/api/applications/"+unauthorized+"/reviews",review()).andExpect(status().isForbidden());
@@ -101,16 +101,19 @@ class RoleAccessTests {
   write("reviewer","/api/applications/"+application1+"/messages",Map.of("body","Changed")).andExpect(status().isForbidden());
   write("reviewer","/api/programs",program(program1)).andExpect(status().isForbidden());
  }
- @Test void onlyGraduateCollegeAdminCanManageStatusesDecisionsAndReports() throws Exception{
+ @Test void onlyCollegeAdminMakesFinalDecisionsWhileAdvisorsHaveScopedReports() throws Exception{
   assign("ADVISOR","advisor",program1,true);assign("REVIEWER","reviewer",application1,true);
-  for(String name:List.of("alice","bob","advisor","reviewer","support","referee")){
+  for(String name:List.of("alice","bob","reviewer","support","referee")){
    write(name,"/api/applications/"+application1+"/status",Map.of("status","IN_REVIEW")).andExpect(status().isForbidden());
    write(name,"/api/applications/"+application1+"/decision",Map.of("decision","ADMIT")).andExpect(status().isForbidden());
    read(name,"/api/reports").andExpect(status().isForbidden());
   }
+  read("advisor","/api/reports").andExpect(status().isOk());
+  write("advisor","/api/applications/"+application1+"/decision",Map.of("decision","ADMIT")).andExpect(status().isForbidden());
   read("admin","/api/applications").andExpect(jsonPath("$.length()").value(3));
   write("admin","/api/applications/"+application2,Map.of("full_name","Admin correction")).andExpect(status().isOk());
   write("admin","/api/applications/"+application1+"/status",Map.of("status","IN_REVIEW")).andExpect(status().isOk());
+  write("advisor","/api/applications/"+application1+"/department-decision",Map.of("decision","RECOMMEND")).andExpect(status().isOk());
   write("admin","/api/applications/"+application1+"/decision",Map.of("decision","ADMIT")).andExpect(status().isOk());
   read("alice","/api/applications/"+application1).andExpect(jsonPath("$.decision").value("ADMIT"));
   read("admin","/api/reports").andExpect(status().isOk());
@@ -118,15 +121,15 @@ class RoleAccessTests {
   write("reviewer","/api/applications/"+application1+"/reviews",review()).andExpect(status().isBadRequest());
   write("admin","/api/applications/"+application1+"/decision",Map.of("decision","DENY")).andExpect(status().isBadRequest());
  }
- @Test void itCanResetLockoutsButCannotReadAcademicDataOrChangePermissions() throws Exception{
+ @Test void itCanManageNonprivilegedAccountsButCannotReadAcademicDataOrChangeRoles() throws Exception{
   service.database().update("UPDATE accounts SET failures=5,recovery_failures=5,approved=FALSE WHERE username='alice'");
   var before=service.account("alice");
   read("support","/api/support/accounts").andExpect(status().isOk()).andExpect(jsonPath("$[0].password_hash").doesNotExist()).andExpect(jsonPath("$[0].email").doesNotExist()).andExpect(jsonPath("$[0].question1").doesNotExist()).andExpect(jsonPath("$[0].role").doesNotExist());
   write("support","/api/support/accounts/"+id("alice")+"/unlock",Map.of("role","ADMIN","approved","true","password","Changed-password-403")).andExpect(status().isOk());
   var after=service.account("alice");assertEquals(0,after.get("failures"));assertEquals(0,after.get("recovery_failures"));assertEquals(before.get("approved"),after.get("approved"));assertEquals(before.get("role"),after.get("role"));assertEquals(before.get("password_hash"),after.get("password_hash"));
-  for(String path:List.of("/api/programs","/api/applications","/api/users","/api/assignments","/api/applications/"+application1,"/api/applications/"+application1+"/letters","/api/applications/"+application1+"/reviews"))read("support",path).andExpect(status().isForbidden());
-  write("support","/api/users/"+id("bob"),profile("bob")).andExpect(status().isForbidden());
-  write("support","/api/users/"+id("bob")+"/review",Map.of("decision","APPROVE")).andExpect(status().isForbidden());
+  for(String path:List.of("/api/applications","/api/assignments","/api/applications/"+application1,"/api/applications/"+application1+"/letters","/api/applications/"+application1+"/reviews"))read("support",path).andExpect(status().isForbidden());
+  var contact=new HashMap<>(profile("bob"));contact.put("role","APPLICANT");contact.put("approved","true");write("support","/api/users/"+id("bob"),contact).andExpect(status().isOk());
+  write("support","/api/users/"+id("bob")+"/review",Map.of("decision","APPROVE")).andExpect(status().isOk());
   write("support","/api/support/accounts/-1/unlock",Map.of()).andExpect(status().isNotFound());
  }
  @Test void referenceCanSubmitOnlyAnInvitedLetterOnceAndCannotReadApplications() throws Exception{
@@ -138,7 +141,7 @@ class RoleAccessTests {
   assertEquals(1,service.database().queryForObject("SELECT COUNT(*) FROM recommendation_letters",Integer.class));
   assertEquals(id("referee"),service.database().queryForObject("SELECT reference_id FROM recommendation_letters",Long.class));
   read("admin","/api/applications/"+application1+"/letters").andExpect(jsonPath("$[0].body").value("A strong recommendation."));
-  for(String path:List.of("/api/programs","/api/applications","/api/users","/api/applications/"+application1,"/api/applications/"+application1+"/messages","/api/applications/"+application1+"/letters","/api/support/accounts"))read("referee",path).andExpect(status().isForbidden());
+  for(String path:List.of("/api/applications","/api/users","/api/applications/"+application1,"/api/applications/"+application1+"/messages","/api/applications/"+application1+"/letters","/api/support/accounts"))read("referee",path).andExpect(status().isForbidden());
  }
  @Test void expiredInvalidAndMalformedLetterSubmissionsDoNotConsumeAnInvitation() throws Exception{
   String token=invite(application1,"referee@example.test");
@@ -196,3 +199,4 @@ class RoleAccessTests {
   write("referee","/api/reference/letters",Map.of("token","test","body","Letter")).andExpect(status().isForbidden());
  }
 }
+

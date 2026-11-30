@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # GDAS-013 / SXFT8-39: proposed role permissions
 
 Implemented from the UA-GDAS Release Plan responsibilities supplied on 2026-10-28. The detailed text of requirements 8.8.5, 8.9, 9.4.1 and 9.7.8 was not available in the repository. The rules below are proposed implementation rules, not stakeholder acceptance.
@@ -55,3 +57,4 @@ The new assignment, review and recommendation tables are created on startup with
 ## GDAS-026 dashboard extension
 
 STUDENT/APPLICANT accounts have an owner-only dashboard. Existing application read permissions also govern status summaries, information requests and messages. ADMIN and assigned ADVISOR accounts can create and resolve applicant-facing requests; reviewers and applicants can only read them. Internal review/letter restrictions remain unchanged. See APPLICANT_DASHBOARD.md.
+

@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # UA-GDAS | Graduate Admissions Portal redesign
 
 ## What changed
@@ -37,3 +39,4 @@ This is a course prototype, **not** an official University of Arizona service or
 
 ## Test status
 Run `mvn clean verify` with `GDAS_ADMIN_PASSWORD` set to a fictional test-only value. Run the existing browser-behavior checks with `node --test src/test/js/*.test.cjs`. These checks do not replace manual layout and screen-reader testing.
+

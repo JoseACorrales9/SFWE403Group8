@@ -33,6 +33,13 @@ class BackendPersistenceTests {
         programs.update(program, actor, Map.of("tuition_resident", "500.25", "tuition_nonresident", "1100.99", "question_definitions", List.of(Map.of("id", "goals", "label", "Goals", "type", "TEXT", "required", true)), "required_documents", List.of("ESSAY")));
         var documents = new ApplicationDocumentService(db, access);
         long document = ((Number) documents.upload(application, actor, "TRANSCRIPT", BackendFixtures.pdf("transcript.pdf"), null).get("id")).longValue();
+        db.update("INSERT INTO application_payments(application_id,amount,status,reference,recorded_by) VALUES(?,90,'SIMULATED_PAID','SIM-PERSISTENCE',?)",application,account);
+        db.update("INSERT INTO education_transcripts(application_id,education_index,document_id) VALUES(?,0,?)",application,document);
+        db.update("INSERT INTO decision_letters(application_id,decision,body,created_by) VALUES(?,'ADMIT','Saved official letter',?)",application,account);
+        db.update("INSERT INTO admitted_students(application_id,account_id,net_id,program_id,campus,term,tuition_per_unit,details) VALUES(?,?,'test-net',?,'Main','Fall 2027',500.25,'{}')",application,account,program);
+        long student=db.queryForObject("SELECT id FROM admitted_students",Long.class);
+        db.update("INSERT INTO registrar_notifications(application_id,admitted_student_id,payload) VALUES(?,?,'{}')",application,student);
+        db.update("UPDATE applications SET intent=TRUE,accepted_at=CURRENT_TIMESTAMP WHERE id=?",application);
         // DriverManagerDataSource closes each connection; reopen through a new datasource,
         // then rerun startup SQL as Spring does after an application restart.
         var reopened = new DriverManagerDataSource(url, "sa", "");
@@ -46,5 +53,14 @@ class BackendPersistenceTests {
         var nextDocuments = new ApplicationDocumentService(nextDb, new AccessControl(nextDb));
         assertArrayEquals(BackendFixtures.pdf("x.pdf").getBytes(), (byte[]) nextDocuments.download(application, document, actor).get("file_data"));
         assertEquals(1, nextDocuments.list(application, actor).size());
+        assertEquals("Main",nextDb.queryForObject("SELECT campus FROM applications WHERE id=?",String.class,application));
+        assertEquals("Fall 2027",nextDb.queryForObject("SELECT term FROM applications WHERE id=?",String.class,application));
+        assertTrue(nextDb.queryForObject("SELECT intent FROM applications WHERE id=?",Boolean.class,application));
+        assertEquals("SIM-PERSISTENCE",nextDb.queryForObject("SELECT reference FROM application_payments",String.class));
+        assertEquals("Saved official letter",nextDb.queryForObject("SELECT body FROM decision_letters",String.class));
+        assertEquals("SIMULATED",nextDb.queryForObject("SELECT status FROM registrar_notifications",String.class));
+        assertEquals(1,nextDb.queryForObject("SELECT COUNT(*) FROM admitted_students",Integer.class));
+        assertEquals(1,nextDb.queryForObject("SELECT COUNT(*) FROM education_transcripts",Integer.class));
     }
 }
+

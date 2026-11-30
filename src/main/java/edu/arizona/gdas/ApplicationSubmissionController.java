@@ -77,6 +77,7 @@ public class ApplicationSubmissionController {
         );
         if (submittedFields != null) {
             validation.serialize(submittedFields);
+            if(submittedFields.containsKey("education")&&!java.util.Objects.equals(fields.get("education"),submittedFields.get("education")))db.update("DELETE FROM education_transcripts WHERE application_id=?",id);
             fields.putAll(submittedFields);
         }
 
@@ -90,6 +91,11 @@ public class ApplicationSubmissionController {
             ));
         }
 
+        // A single education record can unambiguously use the first uploaded transcript.
+        if(!(fields.get("education") instanceof java.util.List<?> education)||education.size()==1){
+            var transcripts=db.queryForList("SELECT id FROM application_documents WHERE application_id=? AND document_type='TRANSCRIPT' ORDER BY id LIMIT 1",Long.class,id);
+            if(!transcripts.isEmpty())db.update("MERGE INTO education_transcripts(application_id,education_index,document_id) KEY(application_id,education_index,document_id) VALUES(?,0,?)",id,transcripts.get(0));
+        }
         Timestamp submittedAt = Timestamp.from(Instant.now());
         int updated = db.update(
             "UPDATE applications SET details=?,status='SUBMITTED',submitted_at=?,updated_at=? "
@@ -125,3 +131,4 @@ public class ApplicationSubmissionController {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }
+

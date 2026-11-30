@@ -200,3 +200,4 @@ test('submission errors are associated with fields and focus the first invalid c
   assert.equal(result.scrolled,true);
   assert.equal(result.summary,true);
 });
+

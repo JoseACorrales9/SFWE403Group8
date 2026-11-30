@@ -45,22 +45,18 @@ public class AccessControl {
   }
 
   public List<Map<String, Object>> programs(Map<String, Object> actor) {
-    requireRole(actor, "ADMIN", "STUDENT", "APPLICANT", "ADVISOR", "REVIEWER");
-    return switch ((String) actor.get("role")) {
-      case "ADVISOR" -> db.queryForList(
-          "SELECT p.* FROM programs p JOIN program_advisors pa ON pa.program_id=p.id WHERE pa.account_id=? ORDER BY p.name",
-          actor.get("id"));
-      case "REVIEWER" -> db.queryForList(
-          "SELECT p.* FROM programs p WHERE EXISTS (SELECT 1 FROM applications a JOIN application_reviewers ar ON ar.application_id=a.id WHERE a.program_id=p.id AND ar.account_id=?) ORDER BY p.name",
-          actor.get("id"));
-      default -> db.queryForList("SELECT * FROM programs ORDER BY name");
-    };
+    if(actor.containsKey(INVITATION_ID))throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+    requireRole(actor, "ADMIN", "STUDENT", "APPLICANT", "ADVISOR", "REVIEWER", "IT", "REFERENCE");
+    var rows=db.queryForList("SELECT * FROM programs ORDER BY name");
+    var editable="ADVISOR".equals(actor.get("role"))?db.queryForList("SELECT program_id FROM program_advisors WHERE account_id=?",Long.class,actor.get("id")):List.<Long>of();
+    for(var p:rows)p.put("can_edit","ADMIN".equals(actor.get("role"))||editable.contains(((Number)p.get("id")).longValue()));
+    return rows;
+
   }
 
   public void editProgram(Map<String, Object> actor, String id) {
     requireRole(actor, "ADMIN", "ADVISOR");
     if (id == null || id.isBlank()) {
-      requireRole(actor, "ADMIN");
       return;
     }
     long programId = Long.parseLong(id);
@@ -86,6 +82,18 @@ public class AccessControl {
     };
   }
 
+  // Static role predicates are shared by batched report child/context queries.
+  String scope(Map<String,Object> actor) {
+    requireRole(actor,"ADMIN","STUDENT","APPLICANT","ADVISOR","REVIEWER");
+    return switch(actor.get("role").toString()) {
+      case "ADMIN" -> "1=1";
+      case "STUDENT","APPLICANT" -> "a.account_id=?";
+      case "ADVISOR" -> "EXISTS(SELECT 1 FROM program_advisors pa WHERE pa.program_id=a.program_id AND pa.account_id=?)";
+      default -> "EXISTS(SELECT 1 FROM application_reviewers ar WHERE ar.application_id=a.id AND ar.account_id=?)";
+    };
+  }
+  Object[] scopeArgs(Map<String,Object> actor) { return "ADMIN".equals(actor.get("role"))?new Object[0]:new Object[]{actor.get("id")}; }
+
   public Map<String, Object> application(long id, Map<String, Object> actor) {
     requireRole(actor, "ADMIN", "STUDENT", "APPLICANT", "ADVISOR", "REVIEWER");
     var application = row("SELECT * FROM applications WHERE id=?", id);
@@ -103,7 +111,7 @@ public class AccessControl {
   }
 
   public Map<String, Object> editApplication(long id, Map<String, Object> actor) {
-    requireRole(actor, "ADMIN", "STUDENT", "APPLICANT");
+    requireRole(actor, "ADMIN", "STUDENT", "APPLICANT", "ADVISOR");
     var application = application(id, actor);
     return row("SELECT * FROM applications WHERE id=? FOR UPDATE", id);
   }
@@ -309,3 +317,4 @@ public class AccessControl {
     return files.get(0);
   }
 }
+

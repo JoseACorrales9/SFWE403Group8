@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # GDAS-027 / SXFT8-41: secure recommendation invitations
 
 Implemented from the supplied story and acceptance criteria. The full text of requirements 9.1.13 and 9.4.2 was not available; the policy assumptions below require stakeholder confirmation.
@@ -82,3 +84,4 @@ Real SMTP/inbox delivery and full browser rendering have not been exercised. See
 ## File upload increment
 
 Recommendation letters can be submitted as text or as a PDF/DOC/DOCX attachment. The database stores the file bytes and safe metadata in `recommendation_letter_attachments`; the reference invitation is consumed in the same transaction as the letter and attachment. File extension, content type, signature, and 10 MB size limit are checked. Full browser rendering and the new upload/download path still require manual and automated verification.
+

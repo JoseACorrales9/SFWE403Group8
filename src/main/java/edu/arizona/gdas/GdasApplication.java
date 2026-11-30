@@ -5,3 +5,4 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 public class GdasApplication {
  public static void main(String[] args) { SpringApplication.run(GdasApplication.class,args); }
 }
+

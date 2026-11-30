@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # Maven test bootstrap fix
 
 The uploaded output showed 70 tests, zero assertion failures and 67 errors. Most entries were Spring's context-failure-threshold messages, meaning an earlier application startup failure prevented dependent tests from running. That excerpt did not contain the original nested cause, so it cannot by itself prove which startup exception happened on the user's computer.
@@ -36,3 +38,4 @@ Send verify-full.log or the failing target/surefire-reports/*.txt report contain
 ## Verified result
 
 Full clean Maven verification completed with GDAS_ADMIN_PASSWORD explicitly removed from the process environment: **71 tests, zero failures, zero errors, zero skipped; BUILD SUCCESS**, including Spring Boot JAR packaging. OpenJDK 21.0.13.1, Maven 3.9.11, Java 17 compilation target. All 14 existing JavaScript tests and the DOM input-form test also passed.
+

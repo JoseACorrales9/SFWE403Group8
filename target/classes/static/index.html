@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#092348">
+  <meta name="description" content="UA-GDAS graduate admissions course prototype">
+  <title>Graduate Admissions Portal | UA-GDAS</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/portal-enhancements.css">
+  <script src="/app.js" defer></script>
+  <script src="/admissions.js" defer></script>
+</head>
+<body>
+  <a href="#view" class="skip-link">Skip to main content</a>
+  <div class="campus-ribbon"><span>THE UNIVERSITY OF ARIZONA</span><span>GRADUATE COLLEGE · ADMISSIONS PORTAL</span></div>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <div class="brand-copy"><strong>Graduate Admissions</strong><span>University of Arizona · UA-GDAS</span></div>
+      </div>
+      <div class="header-right"><span class="secure-label"><span class="status-dot"></span> Local prototype</span><button type="button" class="menu-toggle secondary" id="menu-toggle" aria-expanded="false" aria-controls="nav">Menu</button></div>
+    </div>
+    <nav id="nav" aria-label="Main navigation"></nav>
+  </header>
+  <div class="portal-shell">
+    <aside class="portal-aside" aria-label="Portal information">
+      <div class="aside-overline">YOUR GRADUATE JOURNEY</div>
+      <div class="aside-title">Make your next move count.</div>
+      <p>Discover programs, prepare your application, and track every step in one place.</p>
+      <div class="aside-divider"></div>
+      <div class="aside-label">IN THIS PORTAL</div>
+      <div class="aside-feature"><span class="feature-symbol">01</span><span>Explore graduate programs</span></div>
+      <div class="aside-feature"><span class="feature-symbol">02</span><span>Manage applications</span></div>
+      <div class="aside-feature"><span class="feature-symbol">03</span><span>Follow your status</span></div>
+      <div class="aside-footer">A student-built demonstration of graduate admissions workflows.</div>
+    </aside>
+    <main id="main-content">
+      <output id="notice" aria-live="polite"></output>
+      <div id="view" tabindex="-1"></div>
+    </main>
+  </div>
+  <footer class="site-footer"><span>University of Arizona · Graduate Admissions System</span><span>Course prototype · Fictional applicant data only · Not an official university service</span></footer>
+</body>
+</html>
+

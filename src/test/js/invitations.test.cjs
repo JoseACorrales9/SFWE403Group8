@@ -115,3 +115,4 @@ test('invited reference sees only its request and submits a body without choosin
   assert.ok(page.nodes['#notice'].textContent.includes('This invitation can no longer be used'));
   assert.ok(page.calls.every(c=>!c.route.includes('/api/applications')));
 });
+

@@ -75,15 +75,16 @@ public class AdmissionsService {
  }
  // Both entry points lock the account and commit its access flag and audit record together.
  @Transactional public void reviewAccount(String administrator,long id,String decision){
-  var actor=active(administrator);admin(actor);
+  var actor=active(administrator);access.requireRole(actor,"ADMIN","IT");
   if(!List.of("APPROVE","REJECT").contains(decision==null?"":decision))throw bad("Choose APPROVE or REJECT.");
   recordReview(actor,accountForReview(id),decision);
  }
  @Transactional public void updateApproval(String administrator,long id,boolean approved){
-  var actor=active(administrator);admin(actor);var target=accountForReview(id);
+  var actor=active(administrator);access.requireRole(actor,"ADMIN","IT");var target=accountForReview(id);
   if(approved!=(Boolean)target.get("approved"))recordReview(actor,target,approved?"APPROVE":"REJECT");
  }
  private void recordReview(Map<String,Object> actor,Map<String,Object> target,String decision){
+  if("IT".equals(actor.get("role"))&&List.of("ADMIN","IT").contains(target.get("role")))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only administrators manage privileged accounts.");
   boolean approved="APPROVE".equals(decision);
   if(actor.get("id").equals(target.get("id"))&&!approved)throw bad("You cannot disable your own administrator account.");
   String status=approvalStatus(target);
@@ -92,7 +93,7 @@ public class AdmissionsService {
   db.update("INSERT INTO account_reviews(account_id,administrator_id,decision) VALUES(?,?,?)",target.get("id"),actor.get("id"),decision);
  }
  public List<Map<String,Object>> accountReviews(String administrator,long id){
-  admin(active(administrator));
+  access.requireRole(active(administrator),"ADMIN","IT");
   if(db.queryForObject("SELECT COUNT(*) FROM accounts WHERE id=?",Integer.class,id)==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);
   return db.queryForList("SELECT r.id,r.account_id,r.administrator_id,a.username AS administrator,r.decision,r.created_at FROM account_reviews r JOIN accounts a ON a.id=r.administrator_id WHERE r.account_id=? ORDER BY r.id DESC",id);
  }
@@ -109,3 +110,4 @@ public class AdmissionsService {
  }
  public static String digest(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
 }
+

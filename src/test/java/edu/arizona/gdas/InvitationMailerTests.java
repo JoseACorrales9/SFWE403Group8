@@ -32,3 +32,4 @@ class InvitationMailerTests {
         assertFalse(result.toString().contains("private credentials"));
     }
 }
+

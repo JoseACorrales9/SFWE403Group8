@@ -21,7 +21,7 @@ public class SecurityConfig {
    }
    public boolean supports(Class<?> c){return UsernamePasswordAuthenticationToken.class.isAssignableFrom(c);}
   });
-  http.authorizeHttpRequests(a->a.requestMatchers("/","/index.html","/app.js","/style.css","/api/csrf","/api/register","/api/recover","/error").permitAll().anyRequest().authenticated())
+  http.authorizeHttpRequests(a->a.requestMatchers("/","/index.html","/app.js","/admissions.js","/style.css","/portal-enhancements.css","/api/csrf","/api/register","/api/recover","/error").permitAll().anyRequest().authenticated())
    .formLogin(f->f.loginProcessingUrl("/login").successHandler((q,r,a)->r.setStatus(204)).failureHandler((q,r,e)->r.sendError(401,"Login unavailable")))
    .logout(l->l.logoutUrl("/logout").logoutSuccessHandler((q,r,a)->r.setStatus(204)))
    .exceptionHandling(e->e.authenticationEntryPoint((q,r,x)->r.sendError(401)))
@@ -30,3 +30,4 @@ public class SecurityConfig {
   return http.build();
  }
 }
+

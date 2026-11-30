@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 > November 29 UI update: the formerly missing input controls are now available. See [MINIMAL_INPUT_UI.md](MINIMAL_INPUT_UI.md). Earlier frontend limitations below describe the November 23 snapshot.
 
 # Backend increment 1 — application data foundation
@@ -160,3 +162,4 @@ Accepted formats: PDF, DOC and DOCX, nonempty and at most 10 MiB per file. Filen
 Startup SQL adds nullable tuition columns, requirement-definition columns with safe empty defaults, and a new BLOB-backed `application_documents` table/index. It does not drop or rewrite existing application JSON or change stored recommendation letters. `BackendPersistenceTests` starts from the baseline schema fixture, applies startup migration, writes tuition/files, reopens the database, reruns migration and checks that existing drafts and new data remain intact.
 
 This is the first backend increment. BE-003/005 permissions/account management, payment, lifecycle mapping, internal messages, email/reminders, official admission processing, expanded reporting/analytics and deployment evidence remain tracked. BE-010/011 stay partial because per-education transcript linkage, payment policy/data and final team field-contract acceptance remain outstanding. The UI, scholarship scope and scoring decisions are outside this implementation. See `BACKEND_TRACKER.md` for all remaining IDs and `BACKEND_TEST_RESULTS.md` for the final verification result.
+

@@ -7,3 +7,4 @@ import java.security.Principal;
 public record InvitationPrincipal(String username, String version) implements Principal, Serializable {
     @Override public String getName() { return username; }
 }
+

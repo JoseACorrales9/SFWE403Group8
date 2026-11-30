@@ -1,3 +1,5 @@
+> Historical snapshot from the GitHub base. For this delivery, use [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md), [LIFECYCLE_API.md](LIFECYCLE_API.md) and [DELIVERY_TEST_RESULTS.md](DELIVERY_TEST_RESULTS.md); older counts and permission statements below may be superseded.
+
 # Minimal input UI — November 29, 2026
 
 Run the application using the existing README instructions (`mvn spring-boot:run`) and open http://localhost:8080. No frontend build or additional production dependencies are needed.
@@ -15,3 +17,4 @@ Existing draft text is preserved. Structured records can be extended without los
 JavaScript syntax check passed. All 14 existing JavaScript tests passed; the application-start test checks its handoff to the editor separately from the expanded editor's DOM test. A new jsdom check exercises record addition, conditional question visibility, boolean/numeric answer serialization, draft payloads, multipart request construction and upload-list refresh, tuition/question editing and password submission. Run it with `npm install --no-save jsdom` then `node src/test/dom/input-forms.cjs`.
 
 Full browser layout, actual multipart transport, and visual acceptance were not rerun: the available Chromium launcher lacked its binary and browser installation failed. The DOM test uses mocked HTTP responses. The previous package's 70 passing Java tests and real HTTP smoke check remain historical backend evidence; Java source/schema are unchanged by this UI update.
+

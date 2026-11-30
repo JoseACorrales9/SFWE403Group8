@@ -19,3 +19,4 @@ final class EmailAddressValidator {
         return true;
     }
 }
+

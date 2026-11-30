@@ -26,7 +26,7 @@ class ApplicantDashboardTests {
 
     @BeforeEach void setup() {
         var db = accounts.database();
-        for (String table : List.of("invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers",
+        for (String table : List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers",
                 "program_advisors", "invitations", "messages", "applications", "account_reviews")) db.update("DELETE FROM " + table);
         db.update("DELETE FROM accounts WHERE username<>'admin'");
         for (String name : List.of("alice", "bob", "advisor", "reviewer")) {
@@ -75,7 +75,7 @@ class ApplicantDashboardTests {
         assertFalse(response.contains("Private"));
         var fields = new HashSet<String>();json.readTree(response).get(0).fieldNames().forEachRemaining(fields::add);
         assertEquals(Set.of("id","program_id","status","decision","updated_at","program_name","term","campus","program_deadline",
-            "status_label","decision_label","deadline_state","requests","outstanding_count","messages"), fields);
+            "status_label","decision_label","deadline_state","requests","outstanding_count","messages","intent","accepted_at"), fields);
         read("bob", "/api/dashboard").andExpect(jsonPath("$[0].id").value(bobApplication));
         accounts.database().update("UPDATE accounts SET role='APPLICANT' WHERE username='alice'");
         read("alice", "/api/dashboard").andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(aliceApplication));
@@ -89,7 +89,8 @@ class ApplicantDashboardTests {
             read("alice", path(aliceApplication)+"/summary").andExpect(jsonPath("$.status").value(state[0])).andExpect(jsonPath("$.status_label").value(state[1]));
         }
         for (String[] decision : new String[][]{{"ADMIT","Admitted"},{"DENY","Denied"},{"DEFER","Deferred"}}) {
-            accounts.database().update("UPDATE applications SET decision='UNDECIDED' WHERE id=?", aliceApplication);
+            accounts.database().update("DELETE FROM decision_letters WHERE application_id=?",aliceApplication);
+            accounts.database().update("UPDATE applications SET decision='UNDECIDED',department_decision='RECOMMEND',status='SUBMITTED' WHERE id=?", aliceApplication);
             write("admin", path(aliceApplication)+"/decision", Map.of("decision",decision[0])).andExpect(status().isOk());
             read("alice", "/api/dashboard").andExpect(jsonPath("$[0].decision").value(decision[0])).andExpect(jsonPath("$[0].decision_label").value(decision[1]));
         }
@@ -188,3 +189,4 @@ class ApplicantDashboardTests {
         assertEquals(0,accounts.database().queryForObject("SELECT COUNT(*) FROM application_requests",Integer.class));
     }
 }
+

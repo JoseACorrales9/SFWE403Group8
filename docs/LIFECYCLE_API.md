@@ -1,0 +1,52 @@
+# Admissions lifecycle API
+
+All routes below require an active approved account. All writes also require the existing `/api/csrf` header/token and session. Application ownership/assignments are checked in the database on each request. Administrator means College ADMIN. Assigned advisor means an ADVISOR assigned to the application's program.
+
+| Method and path | Permission | Contract |
+|---|---|---|
+| GET `/api/programs` | Authenticated roles, excluding invitation-only letter logins | Complete catalog metadata with `can_edit`; metadata visibility does not grant application access. |
+| POST `/api/programs` | ADMIN or ADVISOR | Existing program contract; advisor-created programs automatically assign their creator. Updating an existing program remains assignment-scoped. |
+| GET `/api/users` | ADMIN / IT | Public account details; password and recovery-answer hashes excluded. |
+| POST `/api/users/{id}` | ADMIN / authorized IT | Full account contract with editable `net_id`. Only ADMIN changes role or privileged accounts. |
+| POST `/api/users/{id}/retire` | ADMIN / authorized IT | Deactivate and audit rejection; preserves academic records. Self-retirement is blocked. |
+| GET `/api/applications/{id}/lifecycle` | Application owner / authorized staff | Payment, intent, formal-letter metadata and transcript links. Only ADMIN/assigned advisor see department recommendation, notification history, admitted records and Registrar events. |
+| POST `/api/applications/{id}/payment` | Owner / ADMIN / assigned advisor before final decision | `{"status":"SIMULATED_PAID"}`. Staff can use `WAIVED`. Amount comes from the program fee. Repeated calls return the existing record. No payment credentials accepted. |
+| POST `/api/applications/{id}/transcripts` | Application editor before final decision | `{"education_index":"0","document_id":"42"}`; index is zero-based; file must be this application's TRANSCRIPT. |
+| POST `/api/applications/{id}/review-ready` | ADMIN / assigned advisor | `{"due_date":"2027-05-01"}`. Requires submitted application and approved assigned reviewer(s); changes state to IN_REVIEW and queues reviewer emails containing links and due date. |
+| POST `/api/applications/{id}/review-reminders` | ADMIN / assigned advisor | Empty object. Incomplete reviews due within seven days or overdue; no repeat within 24 hours. Returns `queued` count. |
+| POST `/api/applications/{id}/reviews` | ADMIN / assigned advisor / assigned reviewer | Existing comments, recommendation and review_status contract. Each actor authors only their own row. |
+| GET `/api/applications/{id}/staff-contacts` | Authorized staff | IDs, usernames and roles eligible for private communication. |
+| GET/POST `/api/applications/{id}/staff-messages` | Authorized staff | POST `recipient_id` and `body`. Reviewers see only messages addressed to/from them and communicate with advisors/admins. Applicants never receive message bodies or endpoint access. |
+| POST `/api/applications/{id}/department-decision` | ADMIN / assigned advisor | `{"decision":"RECOMMEND"}` or DENY/DEFER; separate from College final decision; queues College administrator notification. |
+| POST `/api/applications/{id}/decision` | ADMIN only | ADMIT/DENY/DEFER, after submission state and a department decision. ADMIT/DENY persist a formal letter and queue email. All final decisions freeze application/document/review edits. |
+| GET `/api/applications/{id}/decision-letter` | Owner / authorized staff | Formal letter snapshot and print/mail metadata. |
+| GET `/api/applications/{id}/decision-letter.txt` | Same | Downloadable plain text; UI also provides print styling for hard copy. |
+| POST `/api/applications/{id}/decision-letter` | ADMIN / assigned advisor | `{"action":"PRINTED"}` or MAILED; records staff assertion of a physical action. |
+| POST `/api/applications/{id}/acceptance` | Admitted owner / ADMIN | `{"agreement":"true"}`. Records intent, admitted-student snapshot and simulated Registrar notification in one locked transaction. Duplicate/concurrent calls are idempotent. Requires configured tuition. |
+| POST `/api/applications/{id}/notifications/{notificationId}/retry` | ADMIN / assigned advisor | Retry a failed, preview or pending outbox item. Already SMTP_ACCEPTED items are rejected. |
+| GET `/api/reports/fields` | ADMIN / ADVISOR | Allowed default/top-level report output fields. |
+| GET `/api/reports/applications[.csv]` | ADMIN / ADVISOR | Scoped, complete or projected report. See filters below. |
+| GET `/api/reports/analytics` | ADMIN / ADVISOR | `total` and grouped counts by program, degree level, ethnicity, residence, gender, campus, prior degree, prior UA degree, term, status, decision, department decision and intent. |
+| GET `/api/help` | Authenticated | Applicant/staff/privacy/support help. |
+| GET/POST `/api/support/tickets` | Authenticated | User sees own tickets; IT/admin see all. POST `body`. |
+| POST `/api/support/tickets/{id}` | ADMIN / IT | `response`, marks resolved. |
+
+## Reports and filters
+
+`report_type` accepts CURRENT (submitted/in review), STATUS, TAILORED, ACCEPTED, DENIED_DEFERRED or PENDING. PENDING includes undecided applications; ACCEPTED includes department recommendation, final admission or intent. DENIED_DEFERRED includes the corresponding department or final values. The decision fields remain separate in outputs so their meaning can be distinguished.
+
+`columns=id,applicant_name,education,payment,reference_contacts,details` selects output columns. Defaults include all required personal, education, reference, supplemental, supporting-file metadata, payment and lifecycle fields. Nested values serialize as JSON cells in CSV; uploaded binary bytes and confidential recommendation-letter/review bodies are excluded. `details` includes applicant-supplied answers, not internal staff records. Formula-like CSV cells receive a leading apostrophe.
+
+Existing filters `program`, `applicant`, `gender`, `residence`, `campus`, `term`, `status`, `decision` remain available. `decision=RECOMMEND` selects the department recommendation; `decision=ADMIT` selects College admission; `decision=INTENT_TO_MATRICULATE` selects intent. Pending/In Progress aliases normalize to IN_PROCESS.
+
+Additional filters use any known field or explicit nested path: `citizenship__eq=US`, `education.gpa__gte=3.5`, `education.university__contains=Arizona`, `answers.funding__eq=true`, `details.custom_field__exists=true`, `payment.status__eq=WAIVED`. Operators: contains (default), eq, numeric gte/lte and exists. Lists match any member. Explicit details/answers paths support arbitrary submitted/program-specific field names; unknown unqualified fields are rejected. `limit` (1–1,000,000) and `offset` paginate returned matching rows. Filtering/projection happens after role scope, so neither changes permission boundaries. Large arbitrary JSON filtering still executes in application memory; production-sized workloads need further profiling/database design.
+
+## Data and event semantics
+
+`applications.campus` and `.term` snapshot the selected offering when the draft is created. Changing the catalog does not rewrite choices in existing applications. Migration backfills missing values once. Applications store `department_decision`, College `decision`, `intent` and `accepted_at` separately. Intent is not written into College decision or the IN_PROCESS/SUBMITTED/IN_REVIEW progress field.
+
+Education indexes refer to saved education order. Editing education clears old associations; one education record uses its first uploaded transcript at submission, while multiple records require an explicit association per record. Deleting/replacing an uploaded transcript removes its associations. Accepted records snapshot both education and transcript metadata; actual transcript bytes stay in the frozen application document rows.
+
+Outbox rows are inserted in the business transaction. A separate transaction attempts mail only after commit; rollback produces no email. Status is PREVIEW (unsent), SMTP_ACCEPTED, FAILED or PENDING. Attempts and safe failure codes persist. This is durable at-least-once administration, not a promise of exactly-once SMTP delivery across a crash; review pending items before retry.
+
+Admitted records contain a personal/education snapshot, ethnicity, NetID (real supplied or explicitly synthetic), program/campus/term, tuition per credit and creation timestamp. Registrar records are persisted simulation events and make no university network calls.

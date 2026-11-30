@@ -14,3 +14,4 @@ public class Errors {
  @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
  ResponseEntity<?> status(org.springframework.web.server.ResponseStatusException e){return ResponseEntity.status(e.getStatusCode()).body(Map.of("message",e.getReason()==null?"Access denied or record unavailable.":e.getReason()));}
 }
+
