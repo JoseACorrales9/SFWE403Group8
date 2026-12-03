@@ -26,7 +26,7 @@ class ApplicantDashboardTests {
 
     @BeforeEach void setup() {
         var db = accounts.database();
-        for (String table : List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers",
+        for (String table : List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","application_documents","invitation_deliveries", "recommendation_invitation_details", "application_requests", "application_reviews", "recommendation_letters", "application_reviewers",
                 "program_advisors", "invitations", "messages", "applications", "account_reviews")) db.update("DELETE FROM " + table);
         db.update("DELETE FROM accounts WHERE username<>'admin'");
         for (String name : List.of("alice", "bob", "advisor", "reviewer")) {
@@ -53,7 +53,7 @@ class ApplicantDashboardTests {
     ResultActions read(String name, String path) throws Exception {
         return mvc.perform(get(path).with(user(name).roles("ADMIN")));
     }
-    ResultActions write(String name, String path, Map<String,String> body) throws Exception {
+    ResultActions write(String name, String path, Object body) throws Exception {
         return mvc.perform(post(path).with(user(name).roles("ADMIN")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body)));
     }
     String path(long id) { return "/api/applications/" + id; }
@@ -84,10 +84,17 @@ class ApplicantDashboardTests {
     }
 
     @Test void statusAndDecisionLabelsFollowCanonicalWritesAndRefreshImmediately() throws Exception {
-        for (String[] state : new String[][]{{"SUBMITTED","Submitted"},{"IN_REVIEW","In review"},{"IN_PROCESS","In process"}}) {
-            write("admin", path(aliceApplication)+"/status", Map.of("status",state[0])).andExpect(status().isOk());
-            read("alice", path(aliceApplication)+"/summary").andExpect(jsonPath("$.status").value(state[0])).andExpect(jsonPath("$.status_label").value(state[1]));
-        }
+        write("admin", path(aliceApplication)+"/status", Map.of("status","SUBMITTED")).andExpect(status().isBadRequest());
+        write("admin", path(aliceApplication)+"/status", Map.of("status","IN_REVIEW","due_date",today.plusDays(3).toString())).andExpect(status().isBadRequest());
+        write("alice", path(aliceApplication), BackendFixtures.completeApplication()).andExpect(status().isOk());
+        BackendFixtures.supportingDocuments(mvc, "alice", aliceApplication);
+        write("admin", path(aliceApplication)+"/status", Map.of("status","SUBMITTED")).andExpect(status().isOk());
+        read("alice", path(aliceApplication)+"/summary").andExpect(jsonPath("$.status").value("SUBMITTED")).andExpect(jsonPath("$.status_label").value("Submitted"));
+        write("admin", path(aliceApplication)+"/status", Map.of("status","IN_REVIEW")).andExpect(status().isBadRequest());
+        write("admin", path(aliceApplication)+"/status", Map.of("status","IN_REVIEW","due_date",today.plusDays(3).toString())).andExpect(status().isOk());
+        read("alice", path(aliceApplication)+"/summary").andExpect(jsonPath("$.status").value("IN_REVIEW")).andExpect(jsonPath("$.status_label").value("In review"));
+        write("admin", path(aliceApplication)+"/status", Map.of("status","IN_PROCESS")).andExpect(status().isOk());
+        read("alice", path(aliceApplication)+"/summary").andExpect(jsonPath("$.status").value("IN_PROCESS")).andExpect(jsonPath("$.status_label").value("In process"));
         for (String[] decision : new String[][]{{"ADMIT","Admitted"},{"DENY","Denied"},{"DEFER","Deferred"}}) {
             accounts.database().update("DELETE FROM decision_letters WHERE application_id=?",aliceApplication);
             accounts.database().update("UPDATE applications SET decision='UNDECIDED',department_decision='RECOMMEND',status='SUBMITTED' WHERE id=?", aliceApplication);

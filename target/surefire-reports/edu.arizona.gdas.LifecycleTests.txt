@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: edu.arizona.gdas.LifecycleTests
 -------------------------------------------------------------------------------
-Tests run: 15, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 14.11 s -- in edu.arizona.gdas.LifecycleTests
+Tests run: 18, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 18.21 s -- in edu.arizona.gdas.LifecycleTests

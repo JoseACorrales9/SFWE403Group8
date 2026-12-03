@@ -77,25 +77,24 @@ public class ApplicationSubmissionController {
         );
         if (submittedFields != null) {
             validation.serialize(submittedFields);
+            if (submittedFields.containsKey("campus") && !java.util.Objects.equals(submittedFields.get("campus"), application.get("campus"))) {
+                throw bad("Campus is fixed to the selected offering. Start a new application to change it.");
+            }
+            if (submittedFields.containsKey("term") && !java.util.Objects.equals(submittedFields.get("term"), application.get("term"))) {
+                throw bad("Term is fixed to the selected offering. Start a new application to change it.");
+            }
             if(submittedFields.containsKey("education")&&!java.util.Objects.equals(fields.get("education"),submittedFields.get("education")))db.update("DELETE FROM education_transcripts WHERE application_id=?",id);
             fields.putAll(submittedFields);
         }
 
         String details = validation.serialize(fields);
-        var errors = validation.validate(id, ((Number) application.get("program_id")).longValue(), fields);
-        if (!errors.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of(
-                "message", "Please correct the application fields listed below.",
-                "errors", errors.stream().map(ApplicationValidationService.FieldError::message).toList(),
-                "field_errors", errors
-            ));
-        }
-
-        // A single education record can unambiguously use the first uploaded transcript.
-        if(!(fields.get("education") instanceof java.util.List<?> education)||education.size()==1){
-            var transcripts=db.queryForList("SELECT id FROM application_documents WHERE application_id=? AND document_type='TRANSCRIPT' ORDER BY id LIMIT 1",Long.class,id);
-            if(!transcripts.isEmpty())db.update("MERGE INTO education_transcripts(application_id,education_index,document_id) KEY(application_id,education_index,document_id) VALUES(?,0,?)",id,transcripts.get(0));
-        }
+        validation.requireComplete(
+            id,
+            ((Number) application.get("program_id")).longValue(),
+            fields,
+            "Please correct the application fields listed below."
+        );
+        validation.associateSingleEducationTranscript(id, fields);
         Timestamp submittedAt = Timestamp.from(Instant.now());
         int updated = db.update(
             "UPDATE applications SET details=?,status='SUBMITTED',submitted_at=?,updated_at=? "

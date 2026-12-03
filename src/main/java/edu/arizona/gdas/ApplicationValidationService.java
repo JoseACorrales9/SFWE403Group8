@@ -12,6 +12,14 @@ import static edu.arizona.gdas.AdmissionsService.bad;
 @Service
 public class ApplicationValidationService {
     public record FieldError(String field, String message) {}
+    public static class ValidationException extends RuntimeException {
+        private final List<FieldError> fieldErrors;
+        public ValidationException(String message, List<FieldError> fieldErrors) {
+            super(message);
+            this.fieldErrors = List.copyOf(fieldErrors);
+        }
+        public List<FieldError> fieldErrors() { return fieldErrors; }
+    }
     private final ObjectMapper json;
     private final JdbcTemplate db;
     private final ProgramRequirementsService requirements;
@@ -37,6 +45,29 @@ public class ApplicationValidationService {
         } else if (value instanceof List<?> list) {
             if (list.size() > 50) throw bad("Too many records.");
             list.forEach(item -> checkShape(item, depth + 1));
+        }
+    }
+
+    public void requireComplete(long applicationId, long programId, Map<String, Object> fields, String message) {
+        var errors = validate(applicationId, programId, fields);
+        if (!errors.isEmpty()) throw new ValidationException(message, errors);
+    }
+
+    public void associateSingleEducationTranscript(long applicationId, Map<String, Object> fields) {
+        // A single education record can unambiguously use the first uploaded transcript.
+        if (!(fields.get("education") instanceof List<?> education) || education.size() == 1) {
+            var transcripts = db.queryForList(
+                "SELECT id FROM application_documents WHERE application_id=? AND document_type='TRANSCRIPT' ORDER BY id LIMIT 1",
+                Long.class,
+                applicationId
+            );
+            if (!transcripts.isEmpty()) {
+                db.update(
+                    "MERGE INTO education_transcripts(application_id,education_index,document_id) KEY(application_id,education_index,document_id) VALUES(?,0,?)",
+                    applicationId,
+                    transcripts.get(0)
+                );
+            }
         }
     }
 

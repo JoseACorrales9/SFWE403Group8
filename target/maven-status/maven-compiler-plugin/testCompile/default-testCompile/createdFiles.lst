@@ -1,0 +1,12 @@
+edu\arizona\gdas\RecommendationInvitationTests.class
+edu\arizona\gdas\RoleAccessTests.class
+edu\arizona\gdas\BackendFoundationTests.class
+edu\arizona\gdas\InvitationMailerTests.class
+edu\arizona\gdas\BackendPersistenceTests.class
+edu\arizona\gdas\ApplicantDashboardTests.class
+edu\arizona\gdas\BootstrapConfigurationTests.class
+edu\arizona\gdas\RecommendationInvitationTests$Issued.class
+edu\arizona\gdas\BackendFixtures.class
+edu\arizona\gdas\LifecycleTests.class
+edu\arizona\gdas\AdmissionsTests.class
+edu\arizona\gdas\ScaleTests.class

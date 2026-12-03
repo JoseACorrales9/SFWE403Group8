@@ -16,8 +16,8 @@ import static edu.arizona.gdas.AdmissionsService.*;
 @Service
 public class LifecycleService {
  private final JdbcTemplate db; private final AccessControl access; private final NotificationService mail;
- private final ObjectMapper json; private final String base;
- public LifecycleService(JdbcTemplate db,AccessControl access,NotificationService mail,ObjectMapper json,@Value("${gdas.public-base-url}")String base){this.db=db;this.access=access;this.mail=mail;this.json=json;this.base=base;}
+ private final ObjectMapper json; private final ApplicationValidationService validation; private final String base;
+ public LifecycleService(JdbcTemplate db,AccessControl access,NotificationService mail,ObjectMapper json,ApplicationValidationService validation,@Value("${gdas.public-base-url}")String base){this.db=db;this.access=access;this.mail=mail;this.json=json;this.validation=validation;this.base=base;}
  Map<String,Object> fields(Object value){try{return json.readValue(value.toString(),new TypeReference<LinkedHashMap<String,Object>>(){});}catch(Exception e){throw new IllegalStateException("Invalid stored JSON",e);}}
  String encode(Object value){try{return json.writeValueAsString(value);}catch(Exception e){throw new IllegalStateException(e);}}
  Map<String,Object> staff(long id,Map<String,Object> actor){access.requireRole(actor,"ADMIN","ADVISOR");return access.application(id,actor);}
@@ -59,7 +59,9 @@ public class LifecycleService {
   db.update("MERGE INTO education_transcripts(application_id,education_index,document_id) KEY(application_id,education_index,document_id) VALUES(?,?,?)",id,index,document);
  }
  @Transactional public void ready(long id,Map<String,Object> actor,Map<String,String> input){
-  staff(id,actor);var a=lock(id);undecided(a);if("IN_PROCESS".equals(a.get("status")))throw bad("Submit the application before sending it for review.");
+  staff(id,actor);var a=lock(id);undecided(a);
+  if(!Set.of("SUBMITTED","IN_REVIEW").contains(a.get("status")))throw bad("Submit the application before sending it for review.");
+  validation.requireComplete(id,((Number)a.get("program_id")).longValue(),fields(a.get("details")),"Application must pass submission completeness validation before entering review.");
   LocalDate due=LocalDate.parse(required(input,"due_date",10));if(due.isBefore(LocalDate.now(ZoneId.of("America/Phoenix"))))throw bad("Review deadline cannot be in the past.");
   var reviewers=db.queryForList("SELECT u.* FROM accounts u JOIN application_reviewers ar ON ar.account_id=u.id WHERE ar.application_id=? AND u.approved=TRUE",id);
   if(reviewers.isEmpty())throw bad("Assign at least one approved reviewer first.");
@@ -78,7 +80,7 @@ public class LifecycleService {
   return Map.of("queued",sent,"message","Reminders cover incomplete reviews due within seven days or overdue; at most once per 24 hours.");
  }
  @Transactional public void department(long id,Map<String,Object> actor,Map<String,String> input){
-  staff(id,actor);var a=lock(id);undecided(a);if("IN_PROCESS".equals(a.get("status")))throw bad("Submit the application first.");
+  staff(id,actor);var a=lock(id);undecided(a);if(!Set.of("SUBMITTED","IN_REVIEW").contains(a.get("status")))throw bad("Submit the application first.");
   String decision=required(input,"decision",20);if(!Set.of("RECOMMEND","DENY","DEFER").contains(decision))throw bad("Choose RECOMMEND, DENY or DEFER.");
   db.update("UPDATE applications SET department_decision=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",decision,id);
   for(var admin:db.queryForList("SELECT email FROM accounts WHERE role='ADMIN' AND approved=TRUE"))mail.queue(id,((Number)actor.get("id")).longValue(),admin.get("email").toString(),"DEPARTMENT_DECISION","Department application recommendation","Department recommendation for #"+id+": "+decision+". "+link(id));

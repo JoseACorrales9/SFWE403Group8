@@ -146,4 +146,84 @@ class LifecycleTests {
  @Test void csrfProtectsAllNewMutationRoutes() throws Exception {
   for(String suffix:List.of("/payment","/review-ready","/review-reminders","/department-decision","/acceptance","/staff-messages","/decision-letter","/transcripts"))mvc.perform(post(path()+suffix).with(user("admin")).contentType("application/json").content("{}")).andExpect(status().isForbidden());
  }
+ @Test void statusEndpointEnforcesSubmissionValidationDeadlineAndTranscriptAssociation() throws Exception {
+  String otherPath="/api/applications/"+otherApplication;
+  write("admin",otherPath+"/status",Map.of("status","SUBMITTED")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors").isArray());
+  assertEquals("IN_PROCESS",db.queryForObject("SELECT status FROM applications WHERE id=?",String.class,otherApplication));
+  assertNull(db.queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,otherApplication));
+  assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM messages WHERE application_id=?",Integer.class,otherApplication));
+  write("bob",otherPath,BackendFixtures.completeApplication()).andExpect(status().isOk());
+  String docError=write("advisor",otherPath+"/status",Map.of("status","SUBMITTED")).andExpect(status().isBadRequest()).andReturn().getResponse().getContentAsString();
+  assertTrue(docError.contains("documents.TRANSCRIPT"));assertTrue(docError.contains("documents.RESUME"));
+  BackendFixtures.supportingDocuments(mvc,"bob",otherApplication);
+  db.update("UPDATE programs SET deadline=? WHERE id=?",LocalDate.now(ZoneId.of("America/Phoenix")).minusDays(1),program);
+  write("advisor",otherPath+"/status",Map.of("status","SUBMITTED")).andExpect(status().isBadRequest());
+  db.update("UPDATE programs SET deadline=? WHERE id=?",LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(60),program);
+  var twoEdu=BackendFixtures.completeApplication();
+  var eduList=new ArrayList<Object>((List<?>)twoEdu.get("education"));
+  eduList.add(Map.of("degree","MS","university","Other U","degree_type","Masters","credits",30,"degree_start","2026-08-01","degree_received","2028-05-01","gpa",4.0));
+  twoEdu.put("education",eduList);
+  write("bob",otherPath,twoEdu).andExpect(status().isOk());
+  write("advisor",otherPath+"/status",Map.of("status","SUBMITTED")).andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors[0].field").value("education.0.transcript"));
+  write("bob",otherPath,BackendFixtures.completeApplication()).andExpect(status().isOk());
+  write("advisor",otherPath+"/status",Map.of("status","SUBMITTED")).andExpect(status().isOk());
+  assertEquals("SUBMITTED",db.queryForObject("SELECT status FROM applications WHERE id=?",String.class,otherApplication));
+  assertNotNull(db.queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,otherApplication));
+  assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM education_transcripts WHERE application_id=?",Integer.class,otherApplication));
+ }
+ @Test void statusAndReviewReadyRoutesEnforceTransitionAndReadinessWorkflow() throws Exception {
+  String future=LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(5).toString();
+  String past=LocalDate.now(ZoneId.of("America/Phoenix")).minusDays(1).toString();
+  write("admin",path()+"/status",Map.of("status","IN_REVIEW","due_date",future)).andExpect(status().isBadRequest());
+  write("advisor",path()+"/review-ready",Map.of("due_date",future)).andExpect(status().isBadRequest());
+  assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM notification_outbox WHERE kind='REVIEW_READY'",Integer.class));
+  submitted();
+  var submittedAt=db.queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,application);
+  assertNotNull(submittedAt);
+  write("alice",path()+"/submit",Map.of()).andExpect(status().isBadRequest());
+  write("admin",path()+"/status",Map.of("status","IN_REVIEW")).andExpect(status().isBadRequest());
+  write("admin",path()+"/status",Map.of("status","IN_REVIEW","due_date",past)).andExpect(status().isBadRequest());
+  write("admin",path()+"/status",Map.of("status","IN_REVIEW","due_date","not-a-date")).andExpect(status().isBadRequest());
+  db.update("UPDATE accounts SET approved=FALSE WHERE username='reviewer'");
+  write("admin",path()+"/status",Map.of("status","IN_REVIEW","due_date",future)).andExpect(status().isBadRequest());
+  write("advisor",path()+"/review-ready",Map.of("due_date",future)).andExpect(status().isBadRequest());
+  db.update("UPDATE accounts SET approved=TRUE WHERE username='reviewer'");
+  long resumeId=db.queryForObject("SELECT id FROM application_documents WHERE application_id=? AND document_type='RESUME'",Long.class,application);
+  mvc.perform(delete(path()+"/documents/"+resumeId).with(user("alice")).with(csrf())).andExpect(status().isOk());
+  write("advisor",path()+"/review-ready",Map.of("due_date",future)).andExpect(status().isBadRequest()).andExpect(jsonPath("$.field_errors[0].field").value("documents.RESUME"));
+  mvc.perform(multipart(path()+"/documents").file(BackendFixtures.pdf("RESUME.pdf")).param("document_type","RESUME").with(user("alice")).with(csrf())).andExpect(status().isOk());
+  write("admin",path()+"/status",Map.of("status","IN_REVIEW","due_date",future)).andExpect(status().isOk());
+  assertEquals("IN_REVIEW",db.queryForObject("SELECT status FROM applications WHERE id=?",String.class,application));
+  assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM notification_outbox WHERE kind='REVIEW_READY' AND application_id=?",Integer.class,application));
+  assertEquals(future,db.queryForObject("SELECT due_date FROM application_reviewers WHERE application_id=?",java.sql.Date.class,application).toString());
+  long resume2=db.queryForObject("SELECT id FROM application_documents WHERE application_id=? AND document_type='RESUME'",Long.class,application);
+  mvc.perform(delete(path()+"/documents/"+resume2).with(user("alice")).with(csrf())).andExpect(status().isOk());
+  write("admin",path()+"/status",Map.of("status","SUBMITTED")).andExpect(status().isBadRequest());
+  mvc.perform(multipart(path()+"/documents").file(BackendFixtures.pdf("RESUME.pdf")).param("document_type","RESUME").with(user("alice")).with(csrf())).andExpect(status().isOk());
+  write("admin",path()+"/status",Map.of("status","SUBMITTED")).andExpect(status().isOk());
+  assertEquals(submittedAt,db.queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,application));
+  write("admin",path()+"/status",Map.of("status","IN_PROCESS")).andExpect(status().isOk());
+  assertEquals("IN_PROCESS",db.queryForObject("SELECT status FROM applications WHERE id=?",String.class,application));
+  assertNull(db.queryForObject("SELECT submitted_at FROM applications WHERE id=?",java.sql.Timestamp.class,application));
+  write("advisor",path()+"/department-decision",Map.of("decision","RECOMMEND")).andExpect(status().isBadRequest());
+  write("admin",path()+"/decision",Map.of("decision","ADMIT")).andExpect(status().isBadRequest());
+  submitted();
+  assertEquals("SUBMITTED",db.queryForObject("SELECT status FROM applications WHERE id=?",String.class,application));
+ }
+ @Test void statusAndSubmissionRoutesRejectInvalidPayloadsFinalizedAppsAndUnauthorizedActors() throws Exception {
+  String future=LocalDate.now(ZoneId.of("America/Phoenix")).plusDays(5).toString();
+  write("alice",path()+"/submit",Map.of("campus","OtherCampus")).andExpect(status().isBadRequest());
+  write("alice",path()+"/submit",Map.of("term","OtherTerm 2099")).andExpect(status().isBadRequest());
+  write("admin",path()+"/status",Map.of("status","UNKNOWN")).andExpect(status().isBadRequest());
+  write("admin",path()+"/status",Map.of("status","IN_PROCESS","extra","nope")).andExpect(status().isBadRequest());
+  db.update("DELETE FROM program_advisors WHERE account_id=?",id("advisor"));
+  write("advisor",path()+"/status",Map.of("status","SUBMITTED")).andExpect(status().isForbidden());
+  write("advisor",path()+"/review-ready",Map.of("due_date",future)).andExpect(status().isForbidden());
+  db.update("INSERT INTO program_advisors(program_id,account_id) VALUES(?,?)",program,id("advisor"));
+  for(String role:List.of("alice","reviewer","support"))write(role,path()+"/status",Map.of("status","SUBMITTED")).andExpect(status().isForbidden());
+  admitted();
+  write("admin",path()+"/status",Map.of("status","IN_PROCESS")).andExpect(status().isBadRequest());
+  write("advisor",path()+"/review-ready",Map.of("due_date",future)).andExpect(status().isBadRequest());
+  write("alice",path()+"/submit",Map.of()).andExpect(status().isBadRequest());
+ }
 }

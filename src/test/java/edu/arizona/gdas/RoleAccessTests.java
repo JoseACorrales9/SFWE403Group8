@@ -23,7 +23,7 @@ class RoleAccessTests {
 
  @BeforeEach void setup(){
   var db=service.database();
-  for(String table:List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","invitation_deliveries", "recommendation_invitation_details", "application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
+  for(String table:List.of("education_transcripts","registrar_notifications","admitted_students","decision_letters","staff_messages","notification_outbox","application_payments","support_tickets","application_documents","invitation_deliveries", "recommendation_invitation_details", "application_requests","application_reviews","recommendation_letters","application_reviewers","program_advisors","invitations","messages","applications","account_reviews"))db.update("DELETE FROM "+table);
   db.update("DELETE FROM accounts WHERE username<>'admin'");
   for(String[] entry:new String[][]{{"alice","STUDENT"},{"bob","APPLICANT"},{"advisor","ADVISOR"},{"reviewer","REVIEWER"},{"support","IT"},{"referee","REFERENCE"},{"otherref","REFERENCE"}}){
    service.register(Map.of("username",entry[0],"password","Test-password-403","first_name","Test","last_name","Person","email",entry[0]+"@example.test","phone","555-0100","question1","First question?","answer1","first","question2","Second question?","answer2","second"));
@@ -38,7 +38,7 @@ class RoleAccessTests {
   return service.database().queryForObject("SELECT MAX(id) FROM applications",Long.class);
  }
  ResultActions read(String name,String path) throws Exception{return mvc.perform(get(path).with(user(name).roles("ADMIN")));}
- ResultActions write(String name,String path,Map<String,String> body) throws Exception{return mvc.perform(post(path).with(user(name).roles("ADMIN")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body)));}
+ ResultActions write(String name,String path,Object body) throws Exception{return mvc.perform(post(path).with(user(name).roles("ADMIN")).with(csrf()).contentType("application/json").content(json.writeValueAsString(body)));}
  void assign(String type,String name,long resource,boolean assigned) throws Exception{
   write("admin","/api/assignments",Map.of("type",type,"account_id",String.valueOf(id(name)),"resource_id",String.valueOf(resource),"assigned",String.valueOf(assigned))).andExpect(status().isOk());
  }
@@ -112,7 +112,11 @@ class RoleAccessTests {
   write("advisor","/api/applications/"+application1+"/decision",Map.of("decision","ADMIT")).andExpect(status().isForbidden());
   read("admin","/api/applications").andExpect(jsonPath("$.length()").value(3));
   write("admin","/api/applications/"+application2,Map.of("full_name","Admin correction")).andExpect(status().isOk());
-  write("admin","/api/applications/"+application1+"/status",Map.of("status","IN_REVIEW")).andExpect(status().isOk());
+  write("admin","/api/applications/"+application1+"/status",Map.of("status","IN_REVIEW")).andExpect(status().isBadRequest());
+  write("alice","/api/applications/"+application1,BackendFixtures.completeApplication()).andExpect(status().isOk());
+  BackendFixtures.supportingDocuments(mvc,"alice",application1);
+  write("alice","/api/applications/"+application1+"/submit",Map.of()).andExpect(status().isOk());
+  write("admin","/api/applications/"+application1+"/review-ready",Map.of("due_date",java.time.LocalDate.now(java.time.ZoneId.of("America/Phoenix")).plusDays(7).toString())).andExpect(status().isOk());
   write("advisor","/api/applications/"+application1+"/department-decision",Map.of("decision","RECOMMEND")).andExpect(status().isOk());
   write("admin","/api/applications/"+application1+"/decision",Map.of("decision","ADMIT")).andExpect(status().isOk());
   read("alice","/api/applications/"+application1).andExpect(jsonPath("$.decision").value("ADMIT"));

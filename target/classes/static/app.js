@@ -421,7 +421,17 @@ function communicate(id){
 async function decisionForm(id){
  const a=await api(`/api/applications/${id}`);heading('Application #'+id,'Graduate College administration. A final decision closes draft editing and review updates.');
  if(a.decision!=='UNDECIDED'){say('Final decision already recorded: '+a.decision);button('Back to applications',applications);return;}
- form(select('status','Application status',['IN_PROCESS','SUBMITTED','IN_REVIEW'],a.status),'Update status',async data=>{await api(`/api/applications/${id}/status`,data,'POST');say('Application status updated.');});
+ const allowed=a.status==='IN_PROCESS'?['IN_PROCESS','SUBMITTED']:['IN_PROCESS','SUBMITTED','IN_REVIEW'];
+ const statusForm=form(select('status','Application status',allowed,a.status)+(a.status==='IN_PROCESS'?'':field('due_date','Review completion deadline','','date')),'Update status',async data=>{
+  if(data.status!=='IN_REVIEW'){delete data.due_date;}
+  try{await api(`/api/applications/${id}/status`,data,'POST');await decisionForm(id);say('Application status updated.');}
+  catch(e){throw new Error(e.errors?.length?`${e.message} ${e.errors.join(' ')}`:e.message);}
+ });
+ const dueInput=statusForm.elements?.namedItem?.('due_date'),statusSelect=statusForm.elements?.namedItem?.('status');
+ if(dueInput&&statusSelect){
+  const syncDue=()=>{const needsDue=statusSelect.value==='IN_REVIEW';dueInput.disabled=!needsDue;dueInput.required=needsDue;const wrap=dueInput.closest?.('label');if(wrap){wrap.hidden=!needsDue;}};
+  statusSelect.addEventListener?.('change',syncDue);syncDue();
+ }
  form(select('decision','Final admission decision',['ADMIT','DENY','DEFER'],'ADMIT'),'Record final decision',async data=>{if(!confirm(`Record ${data.decision} as the final decision for application #${id}?`))return;await api(`/api/applications/${id}/decision`,data,'POST');await applications();say('Final decision recorded.');});
 }
 async function viewApplication(id){

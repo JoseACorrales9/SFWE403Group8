@@ -1,5 +1,6 @@
 package edu.arizona.gdas;
 
+import java.time.*;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -15,8 +16,8 @@ public class WorkflowService {
  private final JdbcTemplate db;
  private final AccessControl access;
  private final ApplicationSearchService applicationSearch;
- private final NotificationService mail; private final LifecycleService lifecycle;
- public WorkflowService(JdbcTemplate db,AccessControl access,ApplicationSearchService applicationSearch,NotificationService mail,LifecycleService lifecycle){this.db=db;this.access=access;this.applicationSearch=applicationSearch;this.mail=mail;this.lifecycle=lifecycle;}
+ private final NotificationService mail; private final LifecycleService lifecycle; private final ApplicationValidationService validation;
+ public WorkflowService(JdbcTemplate db,AccessControl access,ApplicationSearchService applicationSearch,NotificationService mail,LifecycleService lifecycle,ApplicationValidationService validation){this.db=db;this.access=access;this.applicationSearch=applicationSearch;this.mail=mail;this.lifecycle=lifecycle;this.validation=validation;}
 
  @Transactional public void profile(Map<String,Object> actor,Map<String,String> input){
   access.requireRole(actor,"STUDENT","APPLICANT");
@@ -52,10 +53,43 @@ public class WorkflowService {
 
  }
  @Transactional public void status(Map<String,Object> actor,long id,Map<String,String> input){
-  access.requireRole(actor,"ADMIN","ADVISOR");access.application(id,actor);undecided(id);
+  access.requireRole(actor,"ADMIN","ADVISOR");access.application(id,actor);
+  var application=db.queryForMap("SELECT * FROM applications WHERE id=? FOR UPDATE",id);
+  if(!"UNDECIDED".equals(application.get(DECISION)))throw bad("Application has a final decision.");
+  if(!Set.of(STATUS,"due_date").containsAll(input.keySet()))throw bad("Only status and due_date can be supplied here.");
   String status=required(input,STATUS,30);
   if(!ApplicationTerminology.STATES.containsKey(status))throw bad("Invalid application status.");
-  db.update("UPDATE applications SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",status,id);
+  String current=Objects.toString(application.get(STATUS),"");
+  switch(status){
+   case "IN_PROCESS" -> {
+    if("IN_PROCESS".equals(current))return;
+    db.update("UPDATE applications SET status='IN_PROCESS',submitted_at=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=?",id);
+   }
+   case "SUBMITTED" -> {
+    long programId=((Number)application.get(PROGRAM_ID)).longValue();
+    if("IN_PROCESS".equals(current)){
+     LocalDate deadline=db.queryForObject("SELECT deadline FROM programs WHERE id=?",java.sql.Date.class,programId).toLocalDate();
+     if(deadline.isBefore(LocalDate.now(ZoneId.of("America/Phoenix"))))throw bad("This application's deadline has passed.");
+    }
+    var fields=lifecycle.fields(application.get("details"));
+    validation.requireComplete(id,programId,fields,"Please correct the application fields listed below.");
+    if("IN_PROCESS".equals(current)||application.get("submitted_at")==null){
+     validation.associateSingleEducationTranscript(id,fields);
+     db.update("UPDATE applications SET status='SUBMITTED',submitted_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=?",id);
+    }else{
+     db.update("UPDATE applications SET status='SUBMITTED',updated_at=CURRENT_TIMESTAMP WHERE id=?",id);
+    }
+    if("SUBMITTED".equals(current))return;
+   }
+   case "IN_REVIEW" -> {
+    if("IN_PROCESS".equals(current))throw bad("Submit the application before sending it for review.");
+    String dueDate=Objects.toString(input.get("due_date"),"").trim();
+    if(dueDate.isEmpty())throw bad("Use the review-readiness workflow with a review due_date and assigned approved reviewer(s) to move an application to In review.");
+    lifecycle.ready(id,actor,Map.of("due_date",dueDate));
+    if("IN_REVIEW".equals(current))return;
+   }
+   default -> throw bad("Invalid application status.");
+  }
   db.update("INSERT INTO messages(application_id,body) VALUES(?,?)",id,"Application status updated to "+ApplicationTerminology.stateLabel(status)+" by "+actor.get("username")+".");
  }
  @Transactional public void decision(Map<String,Object> actor,long id,Map<String,String> input){
@@ -63,7 +97,7 @@ public class WorkflowService {
   String decision=required(input,DECISION,30);
   if(!ApplicationTerminology.DECISIONS.containsKey(decision)||"UNDECIDED".equals(decision))throw bad("Invalid final admission decision.");
   var application=db.queryForMap("SELECT status,department_decision FROM applications WHERE id=?",id);
-  if("IN_PROCESS".equals(application.get("status")))throw bad("Submit the application before recording a final decision.");
+  if(!Set.of("SUBMITTED","IN_REVIEW").contains(application.get("status")))throw bad("Submit the application before recording a final decision.");
   if("UNDECIDED".equals(application.get("department_decision")))throw bad("Record the department recommendation before the College decision.");
   db.update("UPDATE applications SET decision=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",decision,id);
   lifecycle.formalDecision(id,actor,decision);
