@@ -30,6 +30,9 @@ public class ApplicationSearchService {
   }
  }
  public List<Map<String,Object>> search(Map<String,Object> actor,Map<String,String> filters){
+  return search(actor,filters,row->true);
+ }
+ public List<Map<String,Object>> search(Map<String,Object> actor,Map<String,String> filters,java.util.function.Predicate<Map<String,Object>> extraFilter){
   validate(filters);
   var authorized=access.applications(actor);
   // Batch context and child metadata reads instead of a query for every application.
@@ -46,7 +49,7 @@ public class ApplicationSearchService {
    row.put("residence",f.getOrDefault("residence",f.getOrDefault("legal_residence_country","")));
    row.put("gender",f.getOrDefault("gender",""));row.put("payment",payments.get(id));row.put("documents",documents.getOrDefault(id,List.of()));
    if(!List.of("ADMIN","ADVISOR","REVIEWER").contains(actor.get("role")))row.remove("department_decision");
-   if(matches(row,filters))result.add(row);
+   if(matches(row,filters)&&extraFilter.test(row))result.add(row);
   }
   int offset=integer(filters.getOrDefault("offset","0"),0,Integer.MAX_VALUE);
   int limit=integer(filters.getOrDefault("limit","1000000"),1,1000000);

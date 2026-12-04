@@ -122,15 +122,37 @@ public class WorkflowService {
   return new ArrayList<>(grouped.values());
  }
 
+ enum ReportCategory { DRAFT, ACCEPTED, DENIED_DEFERRED, PENDING }
+
+ static ReportCategory reportCategory(Map<String,Object> row){
+  if(!Set.of("SUBMITTED","IN_REVIEW").contains(Objects.toString(row.get(STATUS),"")))return ReportCategory.DRAFT;
+  if(Boolean.TRUE.equals(row.get("intent")))return ReportCategory.ACCEPTED;
+  String decision=Objects.toString(row.get(DECISION),"UNDECIDED");
+  if("ADMIT".equals(decision))return ReportCategory.ACCEPTED;
+  if("DENY".equals(decision)||"DEFER".equals(decision))return ReportCategory.DENIED_DEFERRED;
+  String departmentDecision=Objects.toString(row.get("department_decision"),"UNDECIDED");
+  if("RECOMMEND".equals(departmentDecision))return ReportCategory.ACCEPTED;
+  if("DENY".equals(departmentDecision)||"DEFER".equals(departmentDecision))return ReportCategory.DENIED_DEFERRED;
+  return ReportCategory.PENDING;
+ }
+
+ private static boolean matchesReportType(String type,Map<String,Object> row){
+  ReportCategory category=reportCategory(row);
+  return switch(type){
+   case "STATUS","TAILORED" -> true;
+   case "CURRENT" -> category!=ReportCategory.DRAFT;
+   case "ACCEPTED" -> category==ReportCategory.ACCEPTED;
+   case "DENIED_DEFERRED" -> category==ReportCategory.DENIED_DEFERRED;
+   case "PENDING" -> category==ReportCategory.PENDING;
+   default -> throw bad("Invalid report type.");
+  };
+ }
+
  public List<Map<String,Object>> applicationReport(Map<String,Object> actor,Map<String,String> filters){
   access.requireRole(actor,"ADMIN","ADVISOR");
   String type=filters.getOrDefault("report_type","STATUS");
   if(!Set.of("CURRENT","STATUS","TAILORED","ACCEPTED","DENIED_DEFERRED","PENDING").contains(type))throw bad("Invalid report type.");
-  var rows=applicationSearch.search(actor,filters);
-  if(type.equals("CURRENT"))rows.removeIf(r->"IN_PROCESS".equals(r.get("status")));
-  if(type.equals("ACCEPTED"))rows.removeIf(r->!"ADMIT".equals(r.get("decision"))&&!"RECOMMEND".equals(r.get("department_decision"))&&!Boolean.TRUE.equals(r.get("intent")));
-  if(type.equals("DENIED_DEFERRED"))rows.removeIf(r->!Set.of("DENY","DEFER").contains(r.get("decision"))&&!Set.of("DENY","DEFER").contains(r.get("department_decision")));
-  if(type.equals("PENDING"))rows.removeIf(r->!"UNDECIDED".equals(r.get("decision")));
+  var rows=applicationSearch.search(actor,filters,row->matchesReportType(type,row));
   var columns=reportColumns(filters);
   return rows.stream().map(r->{Map<String,Object> projected=new LinkedHashMap<>();for(String c:columns)projected.put(c,applicationSearch.field(r,c));return projected;}).toList();
  }

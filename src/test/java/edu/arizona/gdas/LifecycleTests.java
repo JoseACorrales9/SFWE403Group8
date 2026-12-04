@@ -226,4 +226,69 @@ class LifecycleTests {
   write("advisor",path()+"/review-ready",Map.of("due_date",future)).andExpect(status().isBadRequest());
   write("alice",path()+"/submit",Map.of()).andExpect(status().isBadRequest());
  }
+ @Test void reportCategoriesEnforcePrecedenceExcludeDraftsAndNeverOverlap() throws Exception {
+  long aliceId=id("alice"),bobId=id("bob");
+  var programs=db.queryForList("SELECT id FROM programs ORDER BY id",Long.class);
+  long p1=programs.get(0),p2=programs.get(1);
+  for(String table:List.of("education_transcripts","application_documents","application_reviewers","applications"))db.update("DELETE FROM "+table);
+  long draftId=insertApp(aliceId,p1,"IN_PROCESS","UNDECIDED","UNDECIDED",false);
+  long reopenedRecommendDraftId=insertApp(bobId,p2,"IN_PROCESS","RECOMMEND","UNDECIDED",false);
+  long submittedPendingId=insertApp(aliceId,p1,"SUBMITTED","UNDECIDED","UNDECIDED",false);
+  long inReviewPendingId=insertApp(bobId,p2,"IN_REVIEW","UNDECIDED","UNDECIDED",false);
+  long deptRecommendId=insertApp(aliceId,p1,"SUBMITTED","RECOMMEND","UNDECIDED",false);
+  long deptDenyId=insertApp(bobId,p2,"IN_REVIEW","DENY","UNDECIDED",false);
+  long deptDeferId=insertApp(aliceId,p1,"SUBMITTED","DEFER","UNDECIDED",false);
+  long recommendThenDenyId=insertApp(bobId,p2,"SUBMITTED","RECOMMEND","DENY",false);
+  long recommendThenDeferId=insertApp(aliceId,p1,"IN_REVIEW","RECOMMEND","DEFER",false);
+  long denyThenAdmitId=insertApp(bobId,p2,"SUBMITTED","DENY","ADMIT",false);
+  long deferThenAdmitId=insertApp(aliceId,p1,"IN_REVIEW","DEFER","ADMIT",false);
+  long admittedIntentId=insertApp(bobId,p2,"SUBMITTED","RECOMMEND","ADMIT",true);
+
+  Set<Long> statusIds=reportIds("STATUS");
+  assertEquals(12,statusIds.size());
+  assertEquals(statusIds,reportIds("TAILORED"));
+
+  Set<Long> currentIds=reportIds("CURRENT");
+  assertEquals(Set.of(submittedPendingId,inReviewPendingId,deptRecommendId,deptDenyId,deptDeferId,recommendThenDenyId,recommendThenDeferId,denyThenAdmitId,deferThenAdmitId,admittedIntentId),currentIds);
+  assertFalse(currentIds.contains(draftId));
+  assertFalse(currentIds.contains(reopenedRecommendDraftId));
+
+  Set<Long> pendingIds=reportIds("PENDING");
+  assertEquals(Set.of(submittedPendingId,inReviewPendingId),pendingIds);
+
+  Set<Long> acceptedIds=reportIds("ACCEPTED");
+  assertEquals(Set.of(deptRecommendId,denyThenAdmitId,deferThenAdmitId,admittedIntentId),acceptedIds);
+  assertFalse(acceptedIds.contains(recommendThenDenyId));
+  assertFalse(acceptedIds.contains(recommendThenDeferId));
+  assertFalse(acceptedIds.contains(reopenedRecommendDraftId));
+
+  Set<Long> deniedDeferredIds=reportIds("DENIED_DEFERRED");
+  assertEquals(Set.of(deptDenyId,deptDeferId,recommendThenDenyId,recommendThenDeferId),deniedDeferredIds);
+  assertFalse(deniedDeferredIds.contains(denyThenAdmitId));
+  assertFalse(deniedDeferredIds.contains(deferThenAdmitId));
+
+  assertTrue(Collections.disjoint(acceptedIds,deniedDeferredIds));
+  assertTrue(Collections.disjoint(acceptedIds,pendingIds));
+  assertTrue(Collections.disjoint(deniedDeferredIds,pendingIds));
+  var union=new HashSet<Long>();union.addAll(acceptedIds);union.addAll(deniedDeferredIds);union.addAll(pendingIds);
+  assertEquals(currentIds,union);
+
+  for(String type:List.of("STATUS","TAILORED","CURRENT","ACCEPTED","DENIED_DEFERRED","PENDING")){
+   String csv=read("admin","/api/reports/applications.csv?report_type="+type+"&columns=id").andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+   long csvDataRows=csv.lines().skip(1).filter(line->!line.isBlank()).count();
+   assertEquals(reportIds(type).size(),csvDataRows,type);
+  }
+
+  read("admin","/api/reports/applications?report_type=ACCEPTED&columns=id&limit=2&offset=1").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+  read("admin","/api/reports/applications?report_type=PENDING&columns=id&limit=1&offset=1").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(inReviewPendingId));
+  read("advisor","/api/reports/applications?report_type=PENDING&columns=id").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(submittedPendingId));
+ }
+ private long insertApp(long accountId,long programId,String status,String departmentDecision,String decision,boolean intent){
+  db.update("INSERT INTO applications(account_id,program_id,campus,term,status,department_decision,decision,intent,details) VALUES(?,?,'Main','Fall 2027',?,?,?,?,?)",accountId,programId,status,departmentDecision,decision,intent,"{}");
+  return db.queryForObject("SELECT MAX(id) FROM applications",Long.class);
+ }
+ private Set<Long> reportIds(String type) throws Exception {
+  var rows=json.readTree(read("admin","/api/reports/applications?report_type="+type+"&columns=id").andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+  var ids=new HashSet<Long>();rows.forEach(node->ids.add(node.get("id").asLong()));return ids;
+ }
 }

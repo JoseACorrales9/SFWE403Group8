@@ -33,7 +33,7 @@ All routes below require an active approved account. All writes also require the
 
 ## Reports and filters
 
-`report_type` accepts CURRENT (submitted/in review), STATUS, TAILORED, ACCEPTED, DENIED_DEFERRED or PENDING. PENDING includes undecided applications; ACCEPTED includes department recommendation, final admission or intent. DENIED_DEFERRED includes the corresponding department or final values. The decision fields remain separate in outputs so their meaning can be distinguished.
+`report_type` accepts CURRENT (submitted/in review), STATUS, TAILORED, ACCEPTED, DENIED_DEFERRED or PENDING. Outcome categories are mutually exclusive and partition submitted/in-review applications by precedence: unsubmitted `IN_PROCESS` drafts are excluded from CURRENT, ACCEPTED, DENIED_DEFERRED and PENDING; intent/final College `decision` overrides `department_decision` (`ADMIT` or `intent` → ACCEPTED; `DENY`/`DEFER` → DENIED_DEFERRED); when College `decision` is `UNDECIDED`, `department_decision` determines ACCEPTED (`RECOMMEND`) or DENIED_DEFERRED (`DENY`/`DEFER`); submitted/in-review applications that remain `UNDECIDED` for both belong to PENDING. The decision fields remain separate in outputs so their meaning can be distinguished.
 
 `columns=id,applicant_name,education,payment,reference_contacts,details` selects output columns. Defaults include all required personal, education, reference, supplemental, supporting-file metadata, payment and lifecycle fields. Nested values serialize as JSON cells in CSV; uploaded binary bytes and confidential recommendation-letter/review bodies are excluded. `details` includes applicant-supplied answers, not internal staff records. Formula-like CSV cells receive a leading apostrophe.
 
