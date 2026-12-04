@@ -9,10 +9,16 @@ import org.springframework.web.bind.annotation.*;
 public class ScholarshipController {
     private final AdmissionsService accounts;
     private final ScholarshipService scholarships;
+    private final ScholarshipCommunicationService communications;
 
-    public ScholarshipController(AdmissionsService accounts, ScholarshipService scholarships) {
+    public ScholarshipController(
+        AdmissionsService accounts,
+        ScholarshipService scholarships,
+        ScholarshipCommunicationService communications
+    ) {
         this.accounts = accounts;
         this.scholarships = scholarships;
+        this.communications = communications;
     }
 
     private Map<String, Object> actor(Principal p) {
@@ -95,5 +101,44 @@ public class ScholarshipController {
         @RequestBody Map<String, String> input
     ) {
         return scholarships.decideApplication(actor(p), appId, input);
+    }
+
+    @GetMapping("/scholarships/prospective-sponsors")
+    List<Map<String, Object>> prospectiveSponsors(Principal p) {
+        return communications.listProspectiveSponsors(actor(p));
+    }
+
+    @PostMapping("/scholarships/prospective-sponsors")
+    Map<String, Object> addProspectiveSponsor(Principal p, @RequestBody Map<String, String> input) {
+        return communications.addProspectiveSponsor(actor(p), input);
+    }
+
+    @DeleteMapping("/scholarships/prospective-sponsors/{id}")
+    void deleteProspectiveSponsor(Principal p, @PathVariable long id) {
+        communications.deleteProspectiveSponsor(actor(p), id);
+    }
+
+    @GetMapping("/scholarships/communications")
+    List<Map<String, Object>> communications(Principal p, @RequestParam Map<String, String> filters) {
+        return communications.listCommunications(actor(p), filters);
+    }
+
+    @PostMapping("/scholarships/communications/cycle-dates")
+    Map<String, Object> cycleDates(Principal p, @RequestBody Map<String, String> input) {
+        return communications.sendCycleDates(actor(p), input);
+    }
+
+    @PostMapping("/scholarships/{id}/sponsor-communications")
+    Map<String, Object> sponsorNotification(
+        Principal p,
+        @PathVariable long id,
+        @RequestBody Map<String, String> input
+    ) {
+        return communications.sendScholarshipNotification(actor(p), id, input);
+    }
+
+    @PostMapping("/scholarships/communications/{commId}/retry")
+    void retryCommunication(Principal p, @PathVariable long commId) {
+        communications.retry(actor(p), commId);
     }
 }

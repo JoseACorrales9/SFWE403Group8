@@ -109,6 +109,7 @@ async function scholarshipsView(initial={}){
  if(['ADMIN','ADVISOR','SPONSOR','DONOR'].includes(me.role)){
   button('Create scholarship',()=>editScholarship({}),actions);
   button('Manage by award year',scholarshipYearsView,actions,true);
+  button(['ADMIN','ADVISOR'].includes(me.role)?'Sponsor communications':'My sponsor communications',sponsorCommunicationsView,actions,true);
  }
  if(['STUDENT','APPLICANT'].includes(me.role)){
   button('My scholarship applications',myScholarshipApplicationsView,actions,true);
@@ -157,6 +158,13 @@ async function scholarshipDetails(id){
  if(s.can_edit)button('Edit scholarship',()=>editScholarship(s),view,true);
  if(s.can_customize_form)button('Customize application form',()=>scholarshipFormEditor(s.id),view,true);
  if(['ADMIN','ADVISOR'].includes(me.role))button('Review applications',()=>scholarshipApplicationsView(s.id),view,true);
+ if(['ADMIN','ADVISOR'].includes(me.role)){
+  const notifyCard=document.createElement('section');notifyCard.className='card';notifyCard.innerHTML='<h2>Sponsor communications for this scholarship</h2><p>Notify the sponsor of current applicants or send a post-award report once awards are granted.</p>';view.append(notifyCard);
+  form('<div class="fields">'+select('kind','Communication type',['APPLICANT_NOTIFICATION','AWARD_REPORT'],'APPLICANT_NOTIFICATION')+field('additional_recipients','Additional sponsor email(s) (optional)')+'</div>'+area('note','Additional note (optional)'),'Send to sponsor',async d=>{
+   const res=await api(`/api/scholarships/${s.id}/sponsor-communications`,d,'POST');
+   say(`Queued ${res.queued} sponsor communication(s).`);
+  },notifyCard);
+ }
  button('Back to scholarships',()=>scholarshipsView(),view,true);
 }
 
@@ -340,5 +348,64 @@ async function scholarshipApplicationsView(scholarshipId){
    form(select('decision','Scholarship decision',['AWARDED','NOT_SELECTED'],a.status==='AWARDED'?'AWARDED':'NOT_SELECTED'),'Record decision',async data=>{await api(`/api/scholarship-applications/${a.id}/decision`,data,'POST');await scholarshipApplicationsView(scholarshipId);say('Scholarship decision recorded.');},c);
   }
  }
+ if(['ADMIN','ADVISOR'].includes(me.role)){
+  button('Send post-award report to sponsor',async()=>{
+   const res=await api(`/api/scholarships/${scholarshipId}/sponsor-communications`,{kind:'AWARD_REPORT'},'POST');
+   say(`Queued ${res.queued} post-award report(s).`);
+  },view);
+ }
  button('Back to scholarship',()=>scholarshipDetails(scholarshipId),view,true);
+}
+
+async function sponsorCommunicationsView(){
+ const staff=['ADMIN','ADVISOR'].includes(me.role);
+ heading('Scholarship sponsor communications',staff?'Send academic year key dates to current and prospective sponsors, notify sponsors of applicants, and send post-award reports.':'Key dates, applicant notifications, and post-award scholarship reports addressed to you.');
+ if(staff){
+  const [prospective,history]=await Promise.all([api('/api/scholarships/prospective-sponsors'),api('/api/scholarships/communications')]);
+  const cycleCard=document.createElement('section');cycleCard.className='card';
+  cycleCard.innerHTML='<h2>Announce academic year key dates & deadlines</h2>';view.append(cycleCard);
+  form('<div class="fields">'
+   +field('award_year','Award year',new Date().getFullYear()+1,'number',true)
+   +select('audience','Recipient audience',['BOTH','CURRENT','PROSPECTIVE'],'BOTH')
+   +field('application_open_date','Applications open date','','date',true)
+   +field('application_deadline','Application deadline','','date',true)
+   +field('award_notification_date','Award notification date (optional)','','date')
+   +field('additional_recipients','Additional prospective email(s) (optional)')
+   +'</div>'+area('message','Announcement message (optional)'),
+   'Send cycle dates',
+   async d=>{const res=await api('/api/scholarships/communications/cycle-dates',d,'POST');await sponsorCommunicationsView();say(`Queued ${res.queued} sponsor communication(s).`);},
+   cycleCard
+  );
+
+  const prospectCard=document.createElement('section');prospectCard.className='card';
+  prospectCard.innerHTML='<h2>Prospective sponsors / donors</h2>';view.append(prospectCard);
+  form('<div class="fields">'+field('name','Name','','text',true)+field('email','Email','','email',true)+field('organization','Organization (optional)')+'</div>'+area('notes','Notes (optional)'),
+   'Add prospective sponsor',
+   async d=>{await api('/api/scholarships/prospective-sponsors',d,'POST');await sponsorCommunicationsView();say('Prospective sponsor added.');},
+   prospectCard
+  );
+  if(!prospective.length)prospectCard.insertAdjacentHTML('beforeend','<p>No prospective sponsors recorded yet.</p>');
+  for(const p of prospective){
+   const row=document.createElement('p');row.textContent=`${p.name} (${p.email})${p.organization?' · '+p.organization:''} `;prospectCard.append(row);
+   button('Remove',async()=>{await api(`/api/scholarships/prospective-sponsors/${p.id}`,undefined,'DELETE');await sponsorCommunicationsView();say('Prospective sponsor removed.');},row,true);
+  }
+  renderCommunicationList(history,true);
+ }else{
+  const inbox=await api('/api/scholarships/communications');
+  renderCommunicationList(inbox,false);
+ }
+ button('Back to scholarships',()=>scholarshipsView(),view,true);
+}
+
+function renderCommunicationList(rows,staff){
+ const h=document.createElement('h2');h.textContent='Communication log';view.append(h);
+ if(!rows.length){view.insertAdjacentHTML('beforeend','<p>No sponsor communications yet.</p>');return;}
+ for(const item of rows){
+  const card=document.createElement('article');card.className='card';
+  card.innerHTML=`<span class="tag">${esc(item.kind)}</span><span class="tag">${esc(item.audience)}</span><span class="tag">${esc(item.status)}</span><h2>${esc(item.subject)}</h2><p><strong>To:</strong> ${esc(item.recipient_email)}${item.scholarship_name?' · <strong>Scholarship:</strong> '+esc(item.scholarship_name):''}${item.award_year?' · <strong>Year:</strong> '+esc(item.award_year):''}</p><p class="muted">Created: ${esc(timestamp(item.created_at))}${item.attempts?' · Attempts: '+esc(item.attempts):''}</p><pre class="message-body">${esc(item.body)}</pre>`;
+  view.append(card);
+  if(staff&&['FAILED','PENDING','PREVIEW'].includes(item.status)){
+   button('Retry delivery',async()=>{await api(`/api/scholarships/communications/${item.id}/retry`,{},'POST');await sponsorCommunicationsView();say('Communication queued for retry.');},card,true);
+  }
+ }
 }

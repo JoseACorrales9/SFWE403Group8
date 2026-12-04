@@ -15,4 +15,12 @@ public class NotificationDelivery {
   var result=mail.send(row.get("recipient").toString(),row.get("subject").toString(),row.get("body").toString());
   db.update("UPDATE notification_outbox SET status=?,error_code=?,attempts=attempts+1,completed_at=CURRENT_TIMESTAMP WHERE id=?",result.status(),result.errorCode(),event.id());
  }
+ @TransactionalEventListener
+ @Transactional(propagation=Propagation.REQUIRES_NEW)
+ public void deliverSponsorCommunication(ScholarshipCommunicationService.Queued event){
+  var row=db.queryForMap("SELECT * FROM scholarship_sponsor_communications WHERE id=? FOR UPDATE",event.id());
+  if(!"PENDING".equals(row.get("status")))return;
+  var result=mail.send(row.get("recipient_email").toString(),row.get("subject").toString(),row.get("body").toString());
+  db.update("UPDATE scholarship_sponsor_communications SET status=?,error_code=?,attempts=attempts+1,completed_at=CURRENT_TIMESTAMP WHERE id=?",result.status(),result.errorCode(),event.id());
+ }
 }

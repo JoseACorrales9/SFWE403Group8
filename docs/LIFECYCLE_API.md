@@ -43,6 +43,12 @@ All routes below require an active approved account. All writes also require the
 | GET/POST `/api/scholarship-applications/{appId}` | Owner / ADMIN / ADVISOR | Reads or saves draft fields (`full_name`, `email`, `major`, `gpa`, `requires_funding`, `statement`, `documents`, `answers`) before an award decision. |
 | POST `/api/scholarship-applications/{appId}/submit` | Owner (STUDENT / APPLICANT) | Validates required core fields, customized `question_definitions`, and required document details, then atomically transitions `IN_PROCESS` → `SUBMITTED`. |
 | POST `/api/scholarship-applications/{appId}/decision` | ADMIN / ADVISOR | Records `AWARDED` or `NOT_SELECTED` on a submitted application, atomically enforcing and updating `scholarships.awarded_count <= max_awards`. |
+| GET/POST `/api/scholarships/prospective-sponsors` | ADMIN / ADVISOR | Lists or registers prospective sponsor/donor contacts (`name`, `email`, `organization`, `notes`). |
+| DELETE `/api/scholarships/prospective-sponsors/{id}` | ADMIN / ADVISOR | Removes a prospective sponsor/donor contact. |
+| GET `/api/scholarships/communications` | ADMIN / ADVISOR / SPONSOR / DONOR | Lists sponsor communications (`CYCLE_DATES`, `APPLICANT_NOTIFICATION`, `AWARD_REPORT`). Sponsors/donors see only messages addressed to their account/email. |
+| POST `/api/scholarships/communications/cycle-dates` | ADMIN / ADVISOR | Queues academic year key dates and deadlines (`award_year`, `application_open_date`, `application_deadline`, optional `award_notification_date`) to `CURRENT`, `PROSPECTIVE`, or `BOTH` audiences plus optional `additional_recipients`. |
+| POST `/api/scholarships/{id}/sponsor-communications` | ADMIN / ADVISOR | Queues an `APPLICANT_NOTIFICATION` or `AWARD_REPORT` (requires `awarded_count > 0`) for the scholarship's sponsor(s). Applicant submissions also automatically queue an `APPLICANT_NOTIFICATION` when the scholarship has a valid sponsor email. |
+| POST `/api/scholarships/communications/{commId}/retry` | ADMIN / ADVISOR | Retries a failed, preview, or pending sponsor communication. `SMTP_ACCEPTED` items are rejected. |
 
 ## Reports and filters
 

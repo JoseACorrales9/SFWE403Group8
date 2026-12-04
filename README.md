@@ -21,9 +21,9 @@ Choose the first administrator password when prompted. Open http://localhost:808
 - Applicant acceptance / Intent to Matriculate, idempotent admitted-student records and simulated Registrar events.
 - Scoped administrator/advisor reports in JSON/CSV, selectable fields, nested/typed application filters and graphical comparisons.
 - Help and support tickets, deployment HTTPS profile, database/backup/retention administration guidance and regression checks.
-- Engineering scholarships: donor/sponsor creation (`SPONSOR`/`DONOR`), annual scholarship management (`award_year`, award capacities, statuses), scholarship search, College of Engineering online form customization, and online scholarship application/award workflows (requirements 8.1.1–8.1.1.2 and 8.3.1).
+- Engineering scholarships: donor/sponsor creation (`SPONSOR`/`DONOR`), annual scholarship management (`award_year`, award capacities, statuses), scholarship search, College of Engineering online form customization, online scholarship application/award workflows, and durable communications to current/prospective sponsors (academic year dates, applicant notifications, and post-award reports; requirements 8.1.1–8.1.1.2, 8.3.1, and 8.4.2).
 
-Use fictional information. This is not an official university system. Real SMTP delivery, physical mailing and university compliance remain operational responsibilities. Remaining section 8 clauses (sponsor communication, automatic eligibility matching, disbursement reports, and financial aid integration) require instructor disposition.
+Use fictional information. This is not an official university system. Real SMTP delivery, physical mailing and university compliance remain operational responsibilities. Remaining section 8 clauses (automatic eligibility matching, disbursement reports, and financial aid integration) require instructor disposition.
 
 ## Build and checks
 

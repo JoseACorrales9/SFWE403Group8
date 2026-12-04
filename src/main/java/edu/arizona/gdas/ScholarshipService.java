@@ -38,19 +38,22 @@ public class ScholarshipService {
     private final ObjectMapper json;
     private final ProgramRequirementsService requirements;
     private final ApplicationValidationService validation;
+    private final ScholarshipCommunicationService communications;
 
     public ScholarshipService(
         JdbcTemplate db,
         AccessControl access,
         ObjectMapper json,
         ProgramRequirementsService requirements,
-        ApplicationValidationService validation
+        ApplicationValidationService validation,
+        ScholarshipCommunicationService communications
     ) {
         this.db = db;
         this.access = access;
         this.json = json;
         this.requirements = requirements;
         this.validation = validation;
+        this.communications = communications;
     }
 
     private void requireReader(Map<String, Object> actor) {
@@ -405,9 +408,11 @@ public class ScholarshipService {
             details, now, now, appId
         );
         if (updated != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Scholarship application changed before submission.");
+        long scholarshipId = ((Number) scholarship.get("id")).longValue();
+        communications.notifySponsorsOnSubmission(scholarshipId, actor);
         return Map.of(
             "application_id", appId,
-            "scholarship_id", scholarship.get("id"),
+            "scholarship_id", scholarshipId,
             "scholarship_name", scholarship.get("name"),
             "status", "SUBMITTED",
             "submitted_at", now.toInstant().toString()

@@ -1,4 +1,4 @@
 -------------------------------------------------------------------------------
 Test set: edu.arizona.gdas.RecommendationInvitationTests
 -------------------------------------------------------------------------------
-Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.336 s -- in edu.arizona.gdas.RecommendationInvitationTests
+Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 7.330 s -- in edu.arizona.gdas.RecommendationInvitationTests

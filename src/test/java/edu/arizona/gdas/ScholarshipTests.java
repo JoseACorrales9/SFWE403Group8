@@ -9,6 +9,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.web.servlet.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
@@ -23,6 +25,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ScholarshipTests {
     @Autowired AdmissionsService accounts;
     @Autowired SeedData seedData;
+    @Autowired ScholarshipCommunicationService communications;
+    @Autowired PlatformTransactionManager tx;
     @Autowired JdbcTemplate db;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
@@ -32,6 +36,7 @@ class ScholarshipTests {
     @BeforeEach
     void setup() {
         for (String table : List.of(
+            "scholarship_sponsor_communications", "prospective_sponsors",
             "scholarship_applications", "scholarships", "education_transcripts",
             "registrar_notifications", "admitted_students", "decision_letters",
             "staff_messages", "notification_outbox", "application_payments",
@@ -313,5 +318,111 @@ class ScholarshipTests {
             .andExpect(jsonPath("$[0].status").value("OPEN"))
             .andExpect(jsonPath("$[0].question_definitions[0].id").value("goals"))
             .andExpect(jsonPath("$[0].required_documents[0]").value("ESSAY"));
+    }
+
+    @Test
+    void sponsorCommunicationsCoverCycleDatesApplicantsAndAwardReportsWithPrivacyAndRollback() throws Exception {
+        long sponsorScholarship = createScholarship("sponsor", "Aerospace Leadership Award", 2027, "4000.00");
+        var donorInput = validScholarship("Robotics Innovation Award", 2027, "2500.00");
+        donorInput.put("contact_info", "robotics-contact@example.test");
+        long donorScholarship = json.readTree(postJson("donor", "/api/scholarships", donorInput)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+
+        // Prospective sponsor management (staff only, rejects duplicates and bad emails).
+        postJson("alice", "/api/scholarships/prospective-sponsors", Map.of("name", "Nope", "email", "nope@example.test"))
+            .andExpect(status().isForbidden());
+        postJson("sponsor", "/api/scholarships/prospective-sponsors", Map.of("name", "Nope", "email", "nope@example.test"))
+            .andExpect(status().isForbidden());
+        postJson("advisor", "/api/scholarships/prospective-sponsors", Map.of("name", "Bad", "email", "not-an-email"))
+            .andExpect(status().isBadRequest());
+        String pResp = postJson("advisor", "/api/scholarships/prospective-sponsors",
+            Map.of("name", "Future Engineering Partner", "email", "Partner@Example.test", "organization", "Desert Tech"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long prospectId = json.readTree(pResp).get("id").asLong();
+        postJson("admin", "/api/scholarships/prospective-sponsors",
+            Map.of("name", "Duplicate", "email", "partner@example.test"))
+            .andExpect(status().isConflict());
+
+        // Cycle dates validation & sending to BOTH current and prospective sponsors/donors.
+        postJson("advisor", "/api/scholarships/communications/cycle-dates", Map.of(
+            "award_year", "2027",
+            "application_open_date", today.plusDays(10).toString(),
+            "application_deadline", today.plusDays(5).toString(),
+            "audience", "BOTH"
+        )).andExpect(status().isBadRequest());
+        postJson("advisor", "/api/scholarships/communications/cycle-dates", Map.of(
+            "award_year", "2027",
+            "application_open_date", today.plusDays(1).toString(),
+            "application_deadline", today.plusDays(30).toString(),
+            "award_notification_date", today.plusDays(45).toString(),
+            "audience", "BOTH",
+            "additional_recipients", "prospective2@example.test",
+            "message", "New Engineering scholarship cycle is open."
+        )).andExpect(status().isOk()).andExpect(jsonPath("$.queued").value(4));
+
+        // Award report cannot be sent before an award has been granted.
+        postJson("advisor", "/api/scholarships/" + sponsorScholarship + "/sponsor-communications",
+            Map.of("kind", "AWARD_REPORT")).andExpect(status().isBadRequest());
+
+        // Student submission automatically notifies the sponsoring donor/sponsor of the applicant.
+        long appId = json.readTree(postJson("alice", "/api/scholarships/" + sponsorScholarship + "/apply", Map.of())
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        var sub = new LinkedHashMap<String, Object>();
+        sub.put("full_name", "Alice Applicant");
+        sub.put("email", "alice@example.test");
+        sub.put("major", "Aerospace Engineering");
+        sub.put("gpa", 3.95);
+        sub.put("requires_funding", true);
+        sub.put("statement", "Propulsion research");
+        postJson("alice", "/api/scholarship-applications/" + appId + "/submit", sub).andExpect(status().isOk());
+
+        read("sponsor", "/api/scholarships/communications?kind=APPLICANT_NOTIFICATION")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].status").value("PREVIEW"))
+            .andExpect(jsonPath("$[0].attempts").value(1));
+
+        // Explicit staff applicant notification + post-award report after awarding.
+        postJson("advisor", "/api/scholarships/" + sponsorScholarship + "/sponsor-communications",
+            Map.of("kind", "APPLICANT_NOTIFICATION", "note", "Review meeting next week."))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.queued").value(1));
+        postJson("advisor", "/api/scholarship-applications/" + appId + "/decision", Map.of("decision", "AWARDED"))
+            .andExpect(status().isOk());
+        postJson("admin", "/api/scholarships/" + sponsorScholarship + "/sponsor-communications",
+            Map.of("kind", "AWARD_REPORT", "note", "Funds scheduled for Fall disbursement."))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.queued").value(1));
+
+        // Sponsor sees only communications addressed to them (cycle dates + 2 applicant notices + 1 award report = 4), never donor's.
+        String sponsorInbox = read("sponsor", "/api/scholarships/communications")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(4))
+            .andReturn().getResponse().getContentAsString();
+        assertTrue(sponsorInbox.contains("Alice Applicant"));
+        assertTrue(sponsorInbox.contains("Post-Award Scholarship Report"));
+        assertTrue(sponsorInbox.contains("USD 4000.00"));
+        assertFalse(sponsorInbox.contains("Robotics Innovation Award"));
+        read("donor", "/api/scholarships/communications").andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        read("alice", "/api/scholarships/communications").andExpect(status().isForbidden());
+
+        // Retry and prospective sponsor delete work for staff, and rollback queues zero outbox rows.
+        long commId = json.readTree(sponsorInbox).get(0).get("id").asLong();
+        postJson("admin", "/api/scholarships/communications/" + commId + "/retry", Map.of()).andExpect(status().isOk());
+        mvc.perform(delete("/api/scholarships/prospective-sponsors/" + prospectId).with(user("advisor")).with(csrf()))
+            .andExpect(status().isOk());
+        int countBeforeRollback = db.queryForObject("SELECT COUNT(*) FROM scholarship_sponsor_communications", Integer.class);
+        assertThrows(IllegalStateException.class, () -> new TransactionTemplate(tx).execute(status -> {
+            communications.sendCycleDates(accounts.active("admin"), Map.of(
+                "award_year", "2028",
+                "application_open_date", today.plusDays(1).toString(),
+                "application_deadline", today.plusDays(10).toString(),
+                "audience", "CURRENT"
+            ));
+            throw new IllegalStateException("rollback");
+        }));
+        assertEquals(countBeforeRollback, db.queryForObject("SELECT COUNT(*) FROM scholarship_sponsor_communications", Integer.class));
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM scholarship_sponsor_communications WHERE award_year=2028", Integer.class));
+
+        // Donor scholarship created with contact_info email also works when notifying.
+        postJson("admin", "/api/scholarships/" + donorScholarship + "/sponsor-communications",
+            Map.of("kind", "APPLICANT_NOTIFICATION")).andExpect(status().isOk()).andExpect(jsonPath("$.queued").value(2));
     }
 }
