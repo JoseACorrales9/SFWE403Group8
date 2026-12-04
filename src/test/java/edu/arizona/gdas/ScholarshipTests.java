@@ -36,6 +36,7 @@ class ScholarshipTests {
     @BeforeEach
     void setup() {
         for (String table : List.of(
+            "scholarship_panel_reviews", "scholarship_review_panel",
             "scholarship_sponsor_communications", "prospective_sponsors",
             "scholarship_applications", "scholarships", "education_transcripts",
             "registrar_notifications", "admitted_students", "decision_letters",
@@ -424,5 +425,246 @@ class ScholarshipTests {
         // Donor scholarship created with contact_info email also works when notifying.
         postJson("admin", "/api/scholarships/" + donorScholarship + "/sponsor-communications",
             Map.of("kind", "APPLICANT_NOTIFICATION")).andExpect(status().isOk()).andExpect(jsonPath("$.queued").value(2));
+    }
+
+    @Test
+    void designatedReviewPanelEvaluatesAndMakesFinalSelectionWithChairAndPrivacyEnforcement() throws Exception {
+        accounts.register(Map.of(
+            "username", "reviewer2", "password", "Scholarship-test-403",
+            "first_name", "Second", "last_name", "Reviewer",
+            "email", "reviewer2@example.test", "phone", "555-0101",
+            "question1", "First?", "answer1", "one", "question2", "Second?", "answer2", "two"
+        ));
+        db.update("UPDATE accounts SET approved=TRUE,role='REVIEWER' WHERE username='reviewer2'");
+
+        long scholarshipId = createScholarship("advisor", "Panel Selected Fellowship", 2027, "5000.00");
+
+        // Reject ineligible roles when assigning panel members.
+        postJson("advisor", "/api/scholarships/" + scholarshipId + "/panel",
+            Map.of("account_id", String.valueOf(id("alice")), "panel_role", "MEMBER"))
+            .andExpect(status().isBadRequest());
+        postJson("advisor", "/api/scholarships/" + scholarshipId + "/panel",
+            Map.of("account_id", String.valueOf(id("sponsor")), "panel_role", "MEMBER"))
+            .andExpect(status().isBadRequest());
+
+        // Designate reviewer (CHAIR) and advisor (MEMBER).
+        postJson("admin", "/api/scholarships/" + scholarshipId + "/panel",
+            Map.of("account_id", String.valueOf(id("reviewer")), "panel_role", "CHAIR"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.has_chair").value(true))
+            .andExpect(jsonPath("$.members.length()").value(1));
+        postJson("admin", "/api/scholarships/" + scholarshipId + "/panel",
+            Map.of("account_id", String.valueOf(id("advisor")), "panel_role", "MEMBER"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.members.length()").value(2));
+
+        // Panel candidates exclude students/sponsors.
+        String candJson = read("admin", "/api/scholarships/panel-candidates")
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(candJson.contains("reviewer2"));
+        assertFalse(candJson.contains("\"alice\""));
+        assertFalse(candJson.contains("\"sponsor\""));
+
+        // Panel filter shows assigned scholarship for panelist, not for unassigned reviewer2.
+        read("reviewer", "/api/scholarships?panel_only=true")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+        read("reviewer2", "/api/scholarships?panel_only=true")
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+
+        // Alice and Bob apply and submit; third student Carol leaves an IN_PROCESS draft.
+        long aliceApp = json.readTree(postJson("alice", "/api/scholarships/" + scholarshipId + "/apply", Map.of())
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        var subAlice = new LinkedHashMap<String, Object>();
+        subAlice.put("full_name", "Alice Applicant");
+        subAlice.put("email", "alice@example.test");
+        subAlice.put("major", "Systems Engineering");
+        subAlice.put("gpa", 3.95);
+        subAlice.put("requires_funding", true);
+        subAlice.put("statement", "Autonomous systems research");
+        postJson("alice", "/api/scholarship-applications/" + aliceApp + "/submit", subAlice).andExpect(status().isOk());
+
+        long bobApp = json.readTree(postJson("bob", "/api/scholarships/" + scholarshipId + "/apply", Map.of())
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        var subBob = new LinkedHashMap<String, Object>(subAlice);
+        subBob.put("full_name", "Bob Applicant");
+        subBob.put("email", "bob@example.test");
+        subBob.put("gpa", 3.6);
+        postJson("bob", "/api/scholarship-applications/" + bobApp + "/submit", subBob).andExpect(status().isOk());
+
+        // Non-panelist reviewer2 cannot read applications, panel roster, or reviews.
+        read("reviewer2", "/api/scholarships/" + scholarshipId + "/applications").andExpect(status().isForbidden());
+        read("reviewer2", "/api/scholarships/" + scholarshipId + "/panel").andExpect(status().isForbidden());
+        read("reviewer2", "/api/scholarship-applications/" + aliceApp + "/panel-reviews").andExpect(status().isForbidden());
+        postJson("reviewer2", "/api/scholarship-applications/" + aliceApp + "/panel-reviews",
+            Map.of("recommendation", "SELECT", "score", 90, "comments", "Unauthorized")).andExpect(status().isForbidden());
+        postJson("reviewer2", "/api/scholarships/" + scholarshipId + "/final-selection",
+            Map.of("selected_application_ids", List.of(aliceApp))).andExpect(status().isForbidden());
+
+        // Designated panelists evaluate submitted applicants; validation rejects invalid scores.
+        postJson("reviewer", "/api/scholarship-applications/" + aliceApp + "/panel-reviews",
+            Map.of("recommendation", "SELECT", "score", 105, "comments", "Out of bounds")).andExpect(status().isBadRequest());
+        postJson("reviewer", "/api/scholarship-applications/" + aliceApp + "/panel-reviews",
+            Map.of("recommendation", "SELECT", "score", 96, "comments", "Strong research and GPA."))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.summary.select_votes").value(1));
+        postJson("advisor", "/api/scholarship-applications/" + aliceApp + "/panel-reviews",
+            Map.of("recommendation", "SELECT", "score", 92, "comments", "Clear alignment with criteria."))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.summary.submitted_reviews").value(2))
+            .andExpect(jsonPath("$.summary.average_score").value(94.0));
+        postJson("reviewer", "/api/scholarship-applications/" + bobApp + "/panel-reviews",
+            Map.of("recommendation", "ALTERNATE", "score", 84, "comments", "Solid alternate candidate."))
+            .andExpect(status().isOk());
+
+        // Because a CHAIR is designated, non-chair panelist advisor cannot finalize alone; non-panel reviewer2 cannot either.
+        postJson("advisor", "/api/scholarships/" + scholarshipId + "/final-selection",
+            Map.of("selected_application_ids", List.of(aliceApp))).andExpect(status().isForbidden());
+        postJson("advisor", "/api/scholarship-applications/" + aliceApp + "/decision",
+            Map.of("decision", "AWARDED")).andExpect(status().isForbidden());
+
+        // Chair enforces capacity (max_awards=1) and records final panel selection for Alice.
+        postJson("reviewer", "/api/scholarships/" + scholarshipId + "/final-selection",
+            Map.of("selected_application_ids", List.of(aliceApp, bobApp))).andExpect(status().isBadRequest());
+        postJson("reviewer", "/api/scholarships/" + scholarshipId + "/final-selection",
+            Map.of(
+                "selected_application_ids", List.of(aliceApp),
+                "finalize_remaining", true,
+                "decision_rationale", "Unanimous SELECT recommendation with highest composite score."
+            ))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.awarded_count").value(1))
+            .andExpect(jsonPath("$.not_selected_count").value(1))
+            .andExpect(jsonPath("$.decided_by_username").value("reviewer"));
+
+        // Decisions persisted and further panel edits on decided apps are locked.
+        read("reviewer", "/api/scholarship-applications/" + aliceApp)
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.status").value("AWARDED"))
+            .andExpect(jsonPath("$.decided_by_username").value("reviewer"));
+        read("alice", "/api/scholarship-applications/" + bobApp).andExpect(status().isForbidden());
+        postJson("reviewer", "/api/scholarship-applications/" + aliceApp + "/panel-reviews",
+            Map.of("recommendation", "ALTERNATE", "score", 70, "comments", "Too late")).andExpect(status().isBadRequest());
+
+        // Peer panel without a CHAIR allows a panel MEMBER (reviewer2) to finalize; role change cleans up panel membership.
+        long peerScholarship = createScholarship("admin", "Peer Panel Scholarship", 2027, "1800.00");
+        postJson("admin", "/api/scholarships/" + peerScholarship + "/panel",
+            Map.of("account_id", String.valueOf(id("reviewer2")), "panel_role", "MEMBER"))
+            .andExpect(status().isOk());
+        long bobPeerApp = json.readTree(postJson("bob", "/api/scholarships/" + peerScholarship + "/apply", Map.of())
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        postJson("bob", "/api/scholarship-applications/" + bobPeerApp + "/submit", subBob).andExpect(status().isOk());
+        postJson("reviewer2", "/api/scholarships/" + peerScholarship + "/final-selection",
+            Map.of("selected_application_ids", List.of(bobPeerApp), "decision_rationale", "Peer panel vote"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.awarded_count").value(1));
+
+        // Demoting reviewer2 from REVIEWER to APPLICANT revokes panel membership immediately.
+        postJson("admin", "/api/users/" + id("reviewer2"), Map.of(
+            "role", "APPLICANT", "approved", "true",
+            "first_name", "Second", "last_name", "Reviewer",
+            "email", "reviewer2@example.test", "phone", "555-0101"
+        )).andExpect(status().isOk());
+        read("reviewer2", "/api/scholarships/" + peerScholarship + "/applications").andExpect(status().isForbidden());
+    }
+
+    @Test
+    void disbursementReportsFacilitateFundDisbursementAfterRecipientSelectionWithCsvParityAndSecurity() throws Exception {
+        // Assign Alice a NetID while leaving Bob without one to test NetID readiness summary.
+        postJson("admin", "/api/users/" + id("alice"), Map.of(
+            "role", "STUDENT", "approved", "true",
+            "first_name", "alice", "last_name", "Tester",
+            "email", "alice@example.test", "phone", "555-0100",
+            "net_id", "aliceua27"
+        )).andExpect(status().isOk());
+
+        var schInput = validScholarship("Dual Award Disbursement Scholarship", 2027, "3000.00");
+        schInput.put("max_awards", 2);
+        schInput.put("frequency", "ANNUAL");
+        schInput.put("disbursement_requirements", "Disburse 50% Fall and 50% Spring upon full-time enrollment.");
+        long scholarshipId = json.readTree(postJson("admin", "/api/scholarships", schInput)
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+
+        // Precondition: generating a report for a scholarship before recipients are selected fails cleanly.
+        read("advisor", "/api/scholarships/" + scholarshipId + "/disbursement-report").andExpect(status().isBadRequest());
+        read("advisor", "/api/scholarships/" + scholarshipId + "/disbursement-report.csv").andExpect(status().isBadRequest());
+
+        // Non-staff roles never access disbursement reports or updates.
+        for (String user : List.of("alice", "reviewer", "sponsor", "donor", "support")) {
+            read(user, "/api/scholarships/disbursement-report").andExpect(status().isForbidden());
+            read(user, "/api/scholarships/disbursement-report.csv").andExpect(status().isForbidden());
+        }
+
+        // Alice and Bob apply and submit.
+        long aliceApp = json.readTree(postJson("alice", "/api/scholarships/" + scholarshipId + "/apply", Map.of())
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        var sub = new LinkedHashMap<String, Object>();
+        sub.put("full_name", "Alice Awardee");
+        sub.put("email", "alice@example.test");
+        sub.put("major", "Software Engineering");
+        sub.put("gpa", 3.9);
+        sub.put("requires_funding", true);
+        sub.put("statement", "Engineering software leadership");
+        postJson("alice", "/api/scholarship-applications/" + aliceApp + "/submit", sub).andExpect(status().isOk());
+
+        long bobApp = json.readTree(postJson("bob", "/api/scholarships/" + scholarshipId + "/apply", Map.of())
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).get("id").asLong();
+        sub.put("full_name", "Bob Awardee");
+        sub.put("email", "bob@example.test");
+        postJson("bob", "/api/scholarship-applications/" + bobApp + "/submit", sub).andExpect(status().isOk());
+
+        // Cannot record disbursement status before an applicant is awarded.
+        postJson("advisor", "/api/scholarship-applications/" + aliceApp + "/disbursement",
+            Map.of("disbursement_status", "AUTHORIZED")).andExpect(status().isBadRequest());
+
+        // Select both Alice and Bob as scholarship recipients.
+        postJson("advisor", "/api/scholarships/" + scholarshipId + "/final-selection",
+            Map.of("selected_application_ids", List.of(aliceApp, bobApp), "decision_rationale", "Top 2 finalists"))
+            .andExpect(status().isOk());
+
+        // Disbursement report includes recipient details, NetIDs, installment guidance, disbursement requirements, and totals.
+        String reportJson = read("advisor", "/api/scholarships/" + scholarshipId + "/disbursement-report")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.summary.total_recipients").value(2))
+            .andExpect(jsonPath("$.summary.total_committed_amount").value(6000.0))
+            .andExpect(jsonPath("$.summary.pending_disbursement_count").value(2))
+            .andExpect(jsonPath("$.summary.missing_net_id_count").value(1))
+            .andExpect(jsonPath("$.by_scholarship.length()").value(1))
+            .andExpect(jsonPath("$.by_scholarship[0].total_award_amount").value(6000.0))
+            .andExpect(jsonPath("$.recipients[0].net_id").value("aliceua27"))
+            .andReturn().getResponse().getContentAsString();
+        assertTrue(reportJson.contains("Disburse 50% Fall and 50% Spring"));
+        assertTrue(reportJson.contains("1500.00/semester"));
+
+        // Track disbursement progression (AUTHORIZED -> DISBURSED) with formula-safe CSV check.
+        postJson("alice", "/api/scholarship-applications/" + aliceApp + "/disbursement",
+            Map.of("disbursement_status", "DISBURSED")).andExpect(status().isForbidden());
+        postJson("admin", "/api/scholarship-applications/" + aliceApp + "/disbursement", Map.of(
+            "disbursement_status", "DISBURSED",
+            "disbursement_reference", "BURSAR-2027-001",
+            "disbursement_notes", "=Fall installment released"
+        ))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.disbursement_status").value("DISBURSED"))
+            .andExpect(jsonPath("$.disbursement_reference").value("BURSAR-2027-001"));
+
+        // Disbursed recipient cannot be reversed to NOT_SELECTED.
+        postJson("admin", "/api/scholarship-applications/" + aliceApp + "/decision",
+            Map.of("decision", "NOT_SELECTED")).andExpect(status().isBadRequest());
+
+        // Filtered JSON and CSV parity + formula injection protection.
+        read("advisor", "/api/scholarships/disbursement-report?award_year=2027&disbursement_status=DISBURSED")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.summary.total_recipients").value(1))
+            .andExpect(jsonPath("$.summary.disbursed_amount").value(3000.0));
+        read("advisor", "/api/scholarships/disbursement-report?unknown=bad").andExpect(status().isBadRequest());
+
+        String csv = read("advisor", "/api/scholarships/" + scholarshipId + "/disbursement-report.csv")
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("disbursement-report.csv")))
+            .andReturn().getResponse().getContentAsString();
+        assertTrue(csv.contains("aliceua27"));
+        assertTrue(csv.contains("BURSAR-2027-001"));
+        assertTrue(csv.contains("'=Fall installment released"));
+        assertTrue(csv.contains("Alice Awardee"));
+        assertTrue(csv.contains("Bob Awardee"));
     }
 }

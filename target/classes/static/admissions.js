@@ -111,6 +111,9 @@ async function scholarshipsView(initial={}){
   button('Manage by award year',scholarshipYearsView,actions,true);
   button(['ADMIN','ADVISOR'].includes(me.role)?'Sponsor communications':'My sponsor communications',sponsorCommunicationsView,actions,true);
  }
+ if(['ADMIN','ADVISOR'].includes(me.role)){
+  button('Disbursement reports',()=>scholarshipDisbursementReportView(),actions,true);
+ }
  if(['STUDENT','APPLICANT'].includes(me.role)){
   button('My scholarship applications',myScholarshipApplicationsView,actions,true);
  }
@@ -124,6 +127,7 @@ async function scholarshipsView(initial={}){
   +field('min_amount','Minimum amount (USD)',initial.min_amount||'','number')
   +field('max_amount','Maximum amount (USD)',initial.max_amount||'','number')
   +filterSelectPairs('open_only','Availability',[['true','Open & accepting applications']])
+  +(['ADMIN','ADVISOR','REVIEWER'].includes(me.role)?filterSelectPairs('panel_only','Review panel',[['true','Assigned to my review panel']]):'')
   +'</div>',
   'Search scholarships',
   async d=>{await renderResults(d);}
@@ -136,13 +140,13 @@ async function scholarshipsView(initial={}){
   if(!list.length){results.insertAdjacentHTML('beforeend','<p>No scholarships match your search criteria.</p>');return;}
   for(const s of list){
    const c=document.createElement('article');c.className='card';
-   c.innerHTML=`<span class="tag">${esc(s.award_year)}</span><span class="tag">${esc(s.status)}</span><span class="tag">${esc(s.frequency)}</span><h2>${esc(s.name)}</h2><p>${esc(s.description)}</p><p><strong>${esc(s.college)}</strong> · <strong>Amount:</strong> $${esc(s.amount)}</p><p><strong>Awards:</strong> ${esc(s.awarded_count)} / ${esc(s.max_awards)} awarded (${esc(s.remaining_awards)} remaining)</p><p><strong>Deadline:</strong> ${esc(calendarDate(s.deadline))} · <strong>Contact:</strong> ${esc(s.contact_name)}</p>`;
+   c.innerHTML=`<span class="tag">${esc(s.award_year)}</span><span class="tag">${esc(s.status)}</span><span class="tag">${esc(s.frequency)}</span>${s.panel_size?`<span class="tag">Panel: ${esc(s.panel_size)}</span>`:''}<h2>${esc(s.name)}</h2><p>${esc(s.description)}</p><p><strong>${esc(s.college)}</strong> · <strong>Amount:</strong> $${esc(s.amount)}</p><p><strong>Awards:</strong> ${esc(s.awarded_count)} / ${esc(s.max_awards)} awarded (${esc(s.remaining_awards)} remaining)</p><p><strong>Deadline:</strong> ${esc(calendarDate(s.deadline))} · <strong>Contact:</strong> ${esc(s.contact_name)}</p>`;
    results.append(c);
    button('View details',()=>scholarshipDetails(s.id),c,true);
    if(['STUDENT','APPLICANT'].includes(me.role)&&s.status==='OPEN'&&s.remaining_awards>0)button('Apply online',()=>startScholarshipApplication(s.id),c);
    if(s.can_edit)button('Edit scholarship',()=>editScholarship(s),c,true);
    if(s.can_customize_form)button('Customize application form',()=>scholarshipFormEditor(s.id),c,true);
-   if(['ADMIN','ADVISOR'].includes(me.role))button('Review applications',()=>scholarshipApplicationsView(s.id),c,true);
+   if(s.can_review_applications)button(s.is_panel_member?'Panel review & selection':'Review applications',()=>scholarshipApplicationsView(s.id),c,true);
   }
  }
  await renderResults(initial);
@@ -152,12 +156,13 @@ async function scholarshipDetails(id){
  const s=await api(`/api/scholarships/${id}`);
  heading(s.name,`${s.college} · Award year ${s.award_year} · ${s.status}`);
  const card=document.createElement('section');card.className='card';
- card.innerHTML=`<p><strong>Description / requirements:</strong> ${esc(s.description)}</p><p><strong>Recipient selection requirements:</strong> ${esc(s.selection_requirements)}</p><p><strong>Amount:</strong> $${esc(s.amount)} · <strong>Frequency:</strong> ${esc(s.frequency)}</p><p><strong>Annual awards:</strong> ${esc(s.awarded_count)} / ${esc(s.max_awards)} awarded (${esc(s.remaining_awards)} remaining)</p><p><strong>Disbursement requirements:</strong> ${esc(s.disbursement_requirements)}</p><p><strong>Point of contact:</strong> ${esc(s.contact_name)} (${esc(s.contact_info)})</p><p><strong>Deadline:</strong> ${esc(calendarDate(s.deadline))}</p><p><strong>Donor / sponsor comments:</strong> ${esc(s.comments||'None')}</p><p><strong>Application form instructions:</strong> ${esc(s.custom_instructions||'Standard Engineering scholarship form')}</p><p><strong>Required document details:</strong> ${esc((s.required_documents||[]).join(', ')||'None')}</p><p><strong>Customized form questions:</strong> ${esc((s.question_definitions||[]).map(q=>q.label).join('; ')||'None')}</p>`;
+ card.innerHTML=`<p><strong>Description / requirements:</strong> ${esc(s.description)}</p><p><strong>Recipient selection requirements:</strong> ${esc(s.selection_requirements)}</p><p><strong>Amount:</strong> $${esc(s.amount)} · <strong>Frequency:</strong> ${esc(s.frequency)}</p><p><strong>Annual awards:</strong> ${esc(s.awarded_count)} / ${esc(s.max_awards)} awarded (${esc(s.remaining_awards)} remaining)</p><p><strong>Review panel:</strong> ${esc(s.panel_size||0)} member(s)${s.panel_role?' · Your panel role: '+esc(s.panel_role):''}</p><p><strong>Disbursement requirements:</strong> ${esc(s.disbursement_requirements)}</p><p><strong>Point of contact:</strong> ${esc(s.contact_name)} (${esc(s.contact_info)})</p><p><strong>Deadline:</strong> ${esc(calendarDate(s.deadline))}</p><p><strong>Donor / sponsor comments:</strong> ${esc(s.comments||'None')}</p><p><strong>Application form instructions:</strong> ${esc(s.custom_instructions||'Standard Engineering scholarship form')}</p><p><strong>Required document details:</strong> ${esc((s.required_documents||[]).join(', ')||'None')}</p><p><strong>Customized form questions:</strong> ${esc((s.question_definitions||[]).map(q=>q.label).join('; ')||'None')}</p>`;
  view.append(card);
  if(['STUDENT','APPLICANT'].includes(me.role)&&s.status==='OPEN'&&s.remaining_awards>0)button('Apply online',()=>startScholarshipApplication(s.id));
  if(s.can_edit)button('Edit scholarship',()=>editScholarship(s),view,true);
  if(s.can_customize_form)button('Customize application form',()=>scholarshipFormEditor(s.id),view,true);
- if(['ADMIN','ADVISOR'].includes(me.role))button('Review applications',()=>scholarshipApplicationsView(s.id),view,true);
+ if(s.can_review_applications)button(s.is_panel_member?'Panel review & selection':'Review applications',()=>scholarshipApplicationsView(s.id),view,true);
+ if(['ADMIN','ADVISOR'].includes(me.role)&&s.awarded_count>0)button('Fund disbursement report',()=>scholarshipDisbursementReportView({scholarship_id:String(s.id)}),view,true);
  if(['ADMIN','ADVISOR'].includes(me.role)){
   const notifyCard=document.createElement('section');notifyCard.className='card';notifyCard.innerHTML='<h2>Sponsor communications for this scholarship</h2><p>Notify the sponsor of current applicants or send a post-award report once awards are granted.</p>';view.append(notifyCard);
   form('<div class="fields">'+select('kind','Communication type',['APPLICANT_NOTIFICATION','AWARD_REPORT'],'APPLICANT_NOTIFICATION')+field('additional_recipients','Additional sponsor email(s) (optional)')+'</div>'+area('note','Additional note (optional)'),'Send to sponsor',async d=>{
@@ -336,25 +341,153 @@ async function myScholarshipApplicationsView(){
 }
 
 async function scholarshipApplicationsView(scholarshipId){
- const [s,list]=await Promise.all([api(`/api/scholarships/${scholarshipId}`),api(`/api/scholarships/${scholarshipId}/applications`)]);
- heading(`Scholarship applications · ${s.name}`,`${s.award_year} · ${s.awarded_count} / ${s.max_awards} awarded`);
+ const staff=['ADMIN','ADVISOR'].includes(me.role);
+ const [s,list,panel,candidates]=await Promise.all([
+  api(`/api/scholarships/${scholarshipId}`),
+  api(`/api/scholarships/${scholarshipId}/applications`),
+  api(`/api/scholarships/${scholarshipId}/panel`),
+  staff?api('/api/scholarships/panel-candidates'):Promise.resolve([])
+ ]);
+ heading(`Scholarship review & selection · ${s.name}`,`${s.award_year} · ${s.awarded_count} / ${s.max_awards} awarded · Panel: ${panel.members.length} member(s)`);
+
+ const panelCard=document.createElement('section');panelCard.className='card';
+ panelCard.innerHTML='<h2>Designated review panel</h2><p>Designated review panel members evaluate submitted applicants and make the final award selection.</p>';
+ view.append(panelCard);
+ if(!panel.members.length)panelCard.insertAdjacentHTML('beforeend','<p>No designated panel members assigned yet. Staff may decide directly or assign a review panel below.</p>');
+ for(const m of panel.members){
+  const row=document.createElement('p');
+  row.textContent=`${m.first_name} ${m.last_name} (${m.username} · ${m.account_role}) — Panel role: ${m.panel_role} `;
+  panelCard.append(row);
+  if(staff)button('Remove',async()=>{await api(`/api/scholarships/${scholarshipId}/panel/${m.account_id}`,undefined,'DELETE');await scholarshipApplicationsView(scholarshipId);say('Panel member removed.');},row,true);
+ }
+ if(staff&&candidates.length){
+  form('<div class="fields">'+choice('account_id','Panel member',candidates.map(c=>[String(c.id),`${c.first_name} ${c.last_name} (${c.username} · ${c.role})`]))+select('panel_role','Panel role',['MEMBER','CHAIR'],'MEMBER')+'</div>',
+   'Assign to review panel',
+   async d=>{await api(`/api/scholarships/${scholarshipId}/panel`,d,'POST');await scholarshipApplicationsView(scholarshipId);say('Review panel updated.');},
+   panelCard
+  );
+ }
+
+ const reviewPairs=await Promise.all(list.filter(a=>a.status!=='IN_PROCESS').map(a=>api(`/api/scholarship-applications/${a.id}/panel-reviews`).then(r=>[a.id,r])));
+ const reviewsByApp=new Map(reviewPairs);
+
+ const submittedApps=list.filter(a=>a.status!=='IN_PROCESS');
+ if(s.can_finalize_selection&&submittedApps.length){
+  const selCard=document.createElement('section');selCard.className='card';
+  selCard.innerHTML=`<h2>Final panel selection</h2><p>Select up to ${esc(s.max_awards)} applicant(s) to receive this scholarship.</p>`;
+  view.append(selCard);
+  const f=document.createElement('form');selCard.append(f);
+  const boxWrap=document.createElement('fieldset');boxWrap.innerHTML='<legend>Submitted applicants</legend>';f.append(boxWrap);
+  for(const a of submittedApps){
+   const d=JSON.parse(a.details||'{}'),sum=a.panel_review_summary||{};
+   const label=document.createElement('label');
+   label.innerHTML=`<input type="checkbox" name="selected_application_ids" value="${esc(a.id)}" ${a.status==='AWARDED'?'checked':''}> ${esc(d.full_name||a.username)} (${esc(a.status)} · SELECT votes: ${esc(sum.select_votes||0)}${sum.average_score!=null?' · Avg score: '+esc(sum.average_score):''})`;
+   boxWrap.append(label);
+  }
+  f.insertAdjacentHTML('beforeend',area('decision_rationale','Selection rationale (optional)')+'<label><input type="checkbox" name="finalize_remaining" value="true" checked> Mark unselected submitted applicants as NOT_SELECTED</label>');
+  const submitBtn=document.createElement('button');submitBtn.type='submit';submitBtn.textContent='Record final panel selection';f.append(submitBtn);
+  f.onsubmit=async e=>{
+   e.preventDefault();submitBtn.disabled=true;
+   try{
+    const selected=Array.from(f.querySelectorAll('input[name="selected_application_ids"]:checked')).map(el=>Number(el.value));
+    const finalizeRemaining=Boolean(f.querySelector('input[name="finalize_remaining"]')?.checked);
+    const rationale=f.elements.namedItem('decision_rationale')?.value||'';
+    await api(`/api/scholarships/${scholarshipId}/final-selection`,{selected_application_ids:selected,finalize_remaining:finalizeRemaining,decision_rationale:rationale},'POST');
+    await scholarshipApplicationsView(scholarshipId);
+    say('Final panel selection recorded.');
+   }catch(err){say(err.message,'error');}
+   finally{submitBtn.disabled=false;}
+  };
+ }
+
  if(!list.length)view.insertAdjacentHTML('beforeend','<p>No scholarship applications submitted yet.</p>');
  for(const a of list){
   const d=JSON.parse(a.details||'{}');
+  const rev=reviewsByApp.get(a.id);
+  const sum=rev?.summary||a.panel_review_summary||{};
   const c=document.createElement('article');c.className='card';
-  c.innerHTML=`<span class="tag">${esc(a.status)}</span><h2>${esc(d.full_name||a.username)}</h2><p><strong>Email:</strong> ${esc(d.email||a.account_email)} · <strong>Major:</strong> ${esc(d.major||'N/A')} · <strong>GPA:</strong> ${esc(d.gpa??'N/A')}</p><p>${esc(d.statement||'')}</p>`;
+  c.innerHTML=`<span class="tag">${esc(a.status)}</span>${a.status==='AWARDED'?`<span class="tag">${esc(a.disbursement_status||'PENDING_DISBURSEMENT')}</span>`:''}<h2>${esc(d.full_name||a.username)}</h2><p><strong>Email:</strong> ${esc(d.email||a.account_email)} · <strong>Major:</strong> ${esc(d.major||'N/A')} · <strong>GPA:</strong> ${esc(d.gpa??'N/A')}</p><p>${esc(d.statement||'')}</p>${a.decided_by_username?`<p class="muted">Selection recorded by ${esc(a.decided_by_username)}${a.decided_at?' · '+esc(timestamp(a.decided_at)):''}${a.decision_rationale?' · Rationale: '+esc(a.decision_rationale):''}</p>`:''}`;
   view.append(c);
-  if(a.status!=='IN_PROCESS'){
-   form(select('decision','Scholarship decision',['AWARDED','NOT_SELECTED'],a.status==='AWARDED'?'AWARDED':'NOT_SELECTED'),'Record decision',async data=>{await api(`/api/scholarship-applications/${a.id}/decision`,data,'POST');await scholarshipApplicationsView(scholarshipId);say('Scholarship decision recorded.');},c);
+  if(rev){
+   const rBox=document.createElement('div');rBox.className='panel-note';
+   rBox.textContent=`Panel tally: ${sum.submitted_reviews||0}/${sum.panel_size||0} submitted · SELECT: ${sum.select_votes||0}, ALTERNATE: ${sum.alternate_votes||0}, DO_NOT_SELECT: ${sum.do_not_select_votes||0}${sum.average_score!=null?' · Average score: '+sum.average_score:''}`;
+   c.append(rBox);
+   for(const item of rev.reviews||[]){
+    const rp=document.createElement('p');
+    rp.textContent=`${item.username}${item.panel_role?' ('+item.panel_role+')':''}: ${item.recommendation}${item.score!=null?' · Score: '+item.score+'/100':''} — ${item.comments}`;
+    c.append(rp);
+   }
+  }
+  if(s.is_panel_member&&a.status==='SUBMITTED'){
+   const mine=(rev?.reviews||[]).find(r=>r.reviewer_id===me.id);
+   form('<div class="fields">'+select('recommendation','My panel recommendation',['SELECT','ALTERNATE','DO_NOT_SELECT'],mine?.recommendation||'SELECT')+field('score','Score (1–100, optional)',mine?.score??'','number')+'</div>'+area('comments','Evaluation comments',mine?.comments||''),
+    'Save panel evaluation',
+    async data=>{await api(`/api/scholarship-applications/${a.id}/panel-reviews`,data,'POST');await scholarshipApplicationsView(scholarshipId);say('Panel evaluation saved.');},
+    c
+   );
+  }
+  if(s.can_finalize_selection&&a.status!=='IN_PROCESS'){
+   form('<div class="fields">'+select('decision','Individual decision',['AWARDED','NOT_SELECTED'],a.status==='AWARDED'?'AWARDED':'NOT_SELECTED')+field('decision_rationale','Selection rationale (optional)',a.decision_rationale||'')+'</div>','Record decision',async data=>{await api(`/api/scholarship-applications/${a.id}/decision`,data,'POST');await scholarshipApplicationsView(scholarshipId);say('Scholarship decision recorded.');},c);
+  }
+  if(staff&&a.status==='AWARDED'){
+   form('<div class="fields">'+select('disbursement_status','Disbursement status',['PENDING_DISBURSEMENT','AUTHORIZED','DISBURSED','ON_HOLD'],a.disbursement_status||'PENDING_DISBURSEMENT')+field('disbursement_reference','Disbursement / voucher reference',a.disbursement_reference||'')+field('disbursement_notes','Disbursement notes',a.disbursement_notes||'')+'</div>',
+    'Update disbursement status',
+    async data=>{await api(`/api/scholarship-applications/${a.id}/disbursement`,data,'POST');await scholarshipApplicationsView(scholarshipId);say('Disbursement status updated.');},
+    c
+   );
   }
  }
- if(['ADMIN','ADVISOR'].includes(me.role)){
+ if(staff){
+  const actions=document.createElement('div');actions.className='actions';view.append(actions);
+  if(s.awarded_count>0){
+   button('Generate fund disbursement report',()=>scholarshipDisbursementReportView({scholarship_id:String(scholarshipId)}),actions);
+  }
   button('Send post-award report to sponsor',async()=>{
    const res=await api(`/api/scholarships/${scholarshipId}/sponsor-communications`,{kind:'AWARD_REPORT'},'POST');
    say(`Queued ${res.queued} post-award report(s).`);
-  },view);
+  },actions,true);
  }
  button('Back to scholarship',()=>scholarshipDetails(scholarshipId),view,true);
+}
+
+async function scholarshipDisbursementReportView(initial={}){
+ heading('Scholarship fund disbursement report','Review selected scholarship recipients, disbursement requirements, NetIDs, and download CSV disbursement reports.');
+ const allScholarships=await api('/api/scholarships');
+ const f=form(
+  '<div class="fields">'
+  +filterSelectPairs('scholarship_id','Scholarship',allScholarships.map(s=>[String(s.id),`${s.name} (${s.award_year})`]))
+  +field('award_year','Award year',initial.award_year||'','number')
+  +field('college','College',initial.college||'')
+  +filterSelect('frequency','Frequency',['ONE_TIME','SEMESTER','ANNUAL','MULTI_YEAR'])
+  +filterSelect('disbursement_status','Disbursement status',['PENDING_DISBURSEMENT','AUTHORIZED','DISBURSED','ON_HOLD'])
+  +'</div>',
+  'Generate disbursement report',
+  async d=>{await loadReport(d);}
+ );
+ if(initial.scholarship_id){
+  const sel=f.elements.namedItem('scholarship_id');
+  if(sel)sel.value=String(initial.scholarship_id);
+ }
+ const output=document.createElement('section');view.append(output);
+ async function loadReport(filters={}){
+  const params=new URLSearchParams(Object.entries(filters).filter(([,v])=>String(v||'').trim()!=='')).toString();
+  const q=params?'?'+params:'';
+  const data=await api('/api/scholarships/disbursement-report'+q);
+  output.replaceChildren();
+  const s=data.summary||{};
+  const summaryCard=document.createElement('section');summaryCard.className='card';
+  summaryCard.innerHTML=`<h2>Disbursement summary</h2><p><strong>Selected recipients:</strong> ${esc(s.total_recipients||0)} · <strong>Total committed:</strong> $${esc(s.total_committed_amount||'0.00')}</p><p><strong>Pending disbursement:</strong> ${esc(s.pending_disbursement_count||0)} ($${esc(s.pending_disbursement_amount||'0.00')}) · <strong>Authorized:</strong> ${esc(s.authorized_count||0)} ($${esc(s.authorized_amount||'0.00')}) · <strong>Disbursed:</strong> ${esc(s.disbursed_count||0)} ($${esc(s.disbursed_amount||'0.00')}) · <strong>On hold:</strong> ${esc(s.on_hold_count||0)} ($${esc(s.on_hold_amount||'0.00')})</p>${s.missing_net_id_count?`<p class="panel-note">Warning: ${esc(s.missing_net_id_count)} selected recipient(s) do not have a NetID on file.</p>`:''}`;
+  output.append(summaryCard);
+  const actions=document.createElement('div');actions.className='actions';output.append(actions);
+  const link=document.createElement('a');link.href='/api/scholarships/disbursement-report.csv'+q;link.textContent='Download disbursement CSV';link.className='button secondary';actions.append(link);
+  button('Print disbursement report',()=>globalThis.print(),actions,true);
+  const byTitle=document.createElement('h2');byTitle.textContent='Totals by scholarship';output.append(byTitle);
+  dataTable(data.by_scholarship||[],output);
+  const recTitle=document.createElement('h2');recTitle.textContent='Selected recipients & disbursement schedule';output.append(recTitle);
+  dataTable(data.recipients||[],output);
+ }
+ try{await loadReport(initial);}catch(err){say(err.message,'error');}
+ button('Back to scholarships',()=>scholarshipsView(),view,true);
 }
 
 async function sponsorCommunicationsView(){

@@ -45,6 +45,7 @@ public class ApiController {
   if(!role.equals(previousRole)){
    db.update("DELETE FROM program_advisors WHERE account_id=?",id);
    db.update("DELETE FROM application_reviewers WHERE account_id=?",id);
+   db.update("DELETE FROM scholarship_review_panel WHERE account_id=?",id);
   }
   int count=db.update("UPDATE accounts SET role=?,first_name=?,last_name=?,email=?,phone=?,net_id=? WHERE id=?",role,required(m,"first_name",100),required(m,"last_name",100),required(m,"email",200),required(m,"phone",40),m.getOrDefault("net_id",Objects.toString(target.get("net_id"),"")),id);
   if(count==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND);

@@ -24,7 +24,7 @@ public class ScholarshipService {
     public static final Set<String> FREQUENCIES = Set.of("ONE_TIME", "SEMESTER", "ANNUAL", "MULTI_YEAR");
     public static final Set<String> STATUSES = Set.of("OPEN", "CLOSED", "ARCHIVED");
     private static final Set<String> SEARCH_PARAMS = Set.of(
-        "q", "award_year", "college", "frequency", "status", "min_amount", "max_amount", "open_only", "mine"
+        "q", "award_year", "college", "frequency", "status", "min_amount", "max_amount", "open_only", "mine", "panel_only"
     );
     private static final Set<String> CREATE_FIELDS = Set.of(
         "name", "description", "selection_requirements", "contact_name", "contact_info",
@@ -39,6 +39,7 @@ public class ScholarshipService {
     private final ProgramRequirementsService requirements;
     private final ApplicationValidationService validation;
     private final ScholarshipCommunicationService communications;
+    private final ScholarshipPanelService panels;
 
     public ScholarshipService(
         JdbcTemplate db,
@@ -46,7 +47,8 @@ public class ScholarshipService {
         ObjectMapper json,
         ProgramRequirementsService requirements,
         ApplicationValidationService validation,
-        ScholarshipCommunicationService communications
+        ScholarshipCommunicationService communications,
+        ScholarshipPanelService panels
     ) {
         this.db = db;
         this.access = access;
@@ -54,6 +56,7 @@ public class ScholarshipService {
         this.requirements = requirements;
         this.validation = validation;
         this.communications = communications;
+        this.panels = panels;
     }
 
     private void requireReader(Map<String, Object> actor) {
@@ -89,8 +92,15 @@ public class ScholarshipService {
         String role = Objects.toString(actor.get("role"), "");
         boolean isStaff = List.of("ADMIN", "ADVISOR").contains(role);
         boolean isOwner = actor.get("id").equals(row.get("created_by"));
+        long scholarshipId = ((Number) row.get("id")).longValue();
+        String panelRole = panels.membershipRole(scholarshipId, actor);
         result.put("can_edit", isStaff || (List.of("SPONSOR", "DONOR").contains(role) && isOwner));
         result.put("can_customize_form", isStaff);
+        result.put("panel_size", panels.activePanelSize(scholarshipId));
+        result.put("is_panel_member", panelRole != null);
+        result.put("panel_role", panelRole);
+        result.put("can_review_applications", panels.canViewApplications(scholarshipId, actor));
+        result.put("can_finalize_selection", panels.canFinalizeSelection(scholarshipId, actor));
         return result;
     }
 
@@ -115,6 +125,7 @@ public class ScholarshipService {
         }
         boolean openOnly = "true".equalsIgnoreCase(filters.getOrDefault("open_only", "").trim());
         boolean mineOnly = "true".equalsIgnoreCase(filters.getOrDefault("mine", "").trim());
+        boolean panelOnly = "true".equalsIgnoreCase(filters.getOrDefault("panel_only", "").trim());
         LocalDate today = LocalDate.now(ARIZONA_ZONE);
 
         var rows = db.queryForList(
@@ -131,6 +142,7 @@ public class ScholarshipService {
             if (minAmount != null && amount.compareTo(minAmount) < 0) continue;
             if (maxAmount != null && amount.compareTo(maxAmount) > 0) continue;
             if (mineOnly && !actor.get("id").equals(row.get("created_by"))) continue;
+            if (panelOnly && panels.membershipRole(((Number) row.get("id")).longValue(), actor) == null) continue;
             if (openOnly) {
                 LocalDate deadline = ((Date) row.get("deadline")).toLocalDate();
                 int max = ((Number) row.get("max_awards")).intValue();
@@ -345,28 +357,45 @@ public class ScholarshipService {
     }
 
     public List<Map<String, Object>> scholarshipApplications(Map<String, Object> actor, long scholarshipId) {
-        requireStaffRole(actor);
         findScholarship(scholarshipId, false);
-        return db.queryForList(
-            "SELECT sa.*,u.username,u.first_name,u.last_name,u.email AS account_email "
-                + "FROM scholarship_applications sa JOIN accounts u ON u.id=sa.account_id "
-                + "WHERE sa.scholarship_id=? ORDER BY sa.id DESC",
-            scholarshipId
-        );
+        if (!panels.canViewApplications(scholarshipId, actor)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        boolean reviewerOnly = "REVIEWER".equals(actor.get("role"));
+        String sql = "SELECT sa.*,u.username,u.first_name,u.last_name,u.email AS account_email,d.username AS decided_by_username "
+            + "FROM scholarship_applications sa "
+            + "JOIN accounts u ON u.id=sa.account_id "
+            + "LEFT JOIN accounts d ON d.id=sa.decided_by "
+            + "WHERE sa.scholarship_id=?"
+            + (reviewerOnly ? " AND sa.status<>'IN_PROCESS'" : "")
+            + " ORDER BY sa.id DESC";
+        var rows = db.queryForList(sql, scholarshipId);
+        for (var row : rows) {
+            long appId = ((Number) row.get("id")).longValue();
+            row.put("panel_review_summary", panels.summarizeApplicationReviews(scholarshipId, appId));
+        }
+        return rows;
     }
 
     public Map<String, Object> getApplication(Map<String, Object> actor, long appId) {
-        access.requireRole(actor, "ADMIN", "ADVISOR", "STUDENT", "APPLICANT");
+        access.requireRole(actor, "ADMIN", "ADVISOR", "REVIEWER", "STUDENT", "APPLICANT");
         var rows = db.queryForList(
             "SELECT sa.*,s.name AS scholarship_name,s.college,s.award_year,s.amount,s.deadline,s.status AS scholarship_status,"
-                + "s.custom_instructions,s.required_documents,s.question_definitions "
-                + "FROM scholarship_applications sa JOIN scholarships s ON s.id=sa.scholarship_id WHERE sa.id=?",
+                + "s.custom_instructions,s.required_documents,s.question_definitions,d.username AS decided_by_username "
+                + "FROM scholarship_applications sa JOIN scholarships s ON s.id=sa.scholarship_id "
+                + "LEFT JOIN accounts d ON d.id=sa.decided_by WHERE sa.id=?",
             appId
         );
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var app = new LinkedHashMap<>(rows.get(0));
         if (List.of("STUDENT", "APPLICANT").contains(actor.get("role")) && !actor.get("id").equals(app.get("account_id"))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if ("REVIEWER".equals(actor.get("role"))) {
+            long scholarshipId = ((Number) app.get("scholarship_id")).longValue();
+            if (panels.membershipRole(scholarshipId, actor) == null || "IN_PROCESS".equals(app.get("status"))) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            }
         }
         app.put("required_documents", requirements.decode(Objects.toString(app.get("required_documents"), "[]")));
         app.put("question_definitions", requirements.decode(Objects.toString(app.get("question_definitions"), "[]")));
@@ -421,28 +450,52 @@ public class ScholarshipService {
 
     @Transactional
     public Map<String, Object> decideApplication(Map<String, Object> actor, long appId, Map<String, String> input) {
-        requireStaffRole(actor);
+        if (!Set.of("decision", "decision_rationale").containsAll(input.keySet())) {
+            throw bad("Unknown scholarship decision field.");
+        }
         var rows = db.queryForList("SELECT * FROM scholarship_applications WHERE id=? FOR UPDATE", appId);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var app = rows.get(0);
+        long scholarshipId = ((Number) app.get("scholarship_id")).longValue();
+        panels.requireCanFinalizeSelection(scholarshipId, actor);
+
         String current = Objects.toString(app.get("status"), "");
         if ("IN_PROCESS".equals(current)) throw bad("Submit the scholarship application before recording a decision.");
         String decision = requiredText(input.get("decision"), "decision", 30);
         if (!Set.of("AWARDED", "NOT_SELECTED").contains(decision)) throw bad("Choose AWARDED or NOT_SELECTED.");
-        if (decision.equals(app.get("status"))) return Map.of("id", appId, "status", decision);
+        String rationale = optionalText(input.get("decision_rationale"), 2000, Objects.toString(app.get("decision_rationale"), ""));
+        if (decision.equals(app.get("status")) && rationale.equals(Objects.toString(app.get("decision_rationale"), ""))) {
+            return Map.of("id", appId, "status", decision);
+        }
 
-        long scholarshipId = ((Number) app.get("scholarship_id")).longValue();
         var scholarship = findScholarship(scholarshipId, true);
         int max = ((Number) scholarship.get("max_awards")).intValue();
         int awarded = ((Number) scholarship.get("awarded_count")).intValue();
-        if ("AWARDED".equals(decision)) {
+        if ("AWARDED".equals(decision) && !"AWARDED".equals(current)) {
             if ("ARCHIVED".equals(scholarship.get("status"))) throw bad("Archived scholarships cannot grant new awards.");
             if (awarded >= max) throw bad("All award slots for this scholarship year have already been awarded.");
             db.update("UPDATE scholarships SET awarded_count=awarded_count+1,updated_at=CURRENT_TIMESTAMP WHERE id=?", scholarshipId);
-        } else if ("AWARDED".equals(current)) {
+        } else if ("NOT_SELECTED".equals(decision) && "AWARDED".equals(current)) {
+            if ("DISBURSED".equals(app.get("disbursement_status"))) {
+                throw bad("Cannot reverse an award after funds have already been disbursed.");
+            }
             db.update("UPDATE scholarships SET awarded_count=CASE WHEN awarded_count>0 THEN awarded_count-1 ELSE 0 END,updated_at=CURRENT_TIMESTAMP WHERE id=?", scholarshipId);
         }
-        db.update("UPDATE scholarship_applications SET status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?", decision, appId);
+        if ("NOT_SELECTED".equals(decision)) {
+            db.update(
+                "UPDATE scholarship_applications SET status=?,decided_by=?,decided_at=CURRENT_TIMESTAMP,decision_rationale=?,"
+                    + "disbursement_status='PENDING_DISBURSEMENT',disbursement_reference='',disbursement_notes='',disbursed_at=NULL,"
+                    + "updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                decision, actor.get("id"), rationale, appId
+            );
+        } else {
+            db.update(
+                "UPDATE scholarship_applications SET status=?,decided_by=?,decided_at=CURRENT_TIMESTAMP,decision_rationale=?,"
+                    + "disbursement_status=CASE WHEN disbursement_status IS NULL OR disbursement_status='' THEN 'PENDING_DISBURSEMENT' ELSE disbursement_status END,"
+                    + "updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                decision, actor.get("id"), rationale, appId
+            );
+        }
         return Map.of("id", appId, "status", decision);
     }
 

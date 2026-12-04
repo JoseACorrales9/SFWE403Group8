@@ -10,7 +10,7 @@
 8. Administrator: Applications → Status / final decision, after a department recommendation. Admission and payment → View and print official letter, then record physical printing/mailing.
 9. Applicant: open an admitted application's Admission and payment, explicitly agree and accept. Intent to Matriculate, an admitted-student record and simulated Registrar event are created atomically, once.
 10. Admin/advisor: Reports offers full and tailored CSV/online reports; Analytics shows graphical comparisons. Help and support provides instructions and tickets.
-11. Scholarships: Assign `SPONSOR` or `DONOR` roles in Users for external sponsors; sponsors and staff create scholarships with amount/disbursement/selection details, staff customize online scholarship forms, manage offerings by award year, and send cycle dates, applicant notifications, and post-award reports to current/prospective sponsors; all non-invitation users can search scholarships and applicants apply online under Scholarships.
+11. Scholarships: Assign `SPONSOR` or `DONOR` roles in Users for external sponsors; sponsors and staff create scholarships with amount/disbursement/selection details, staff customize online scholarship forms, manage offerings by award year, send cycle dates, applicant notifications, and post-award reports to current/prospective sponsors, assign designated review panels to evaluate applicants and record final award selections, and generate JSON/CSV fund disbursement reports once recipients are selected; all non-invitation users can search scholarships and applicants apply online under Scholarships.
 
 The included JAR can also run directly: `java -jar target/ua-gdas-0.1.0.jar` (set `GDAS_ADMIN_PASSWORD` for a new database). To rebuild: `mvn clean verify`.
 
