@@ -34,11 +34,18 @@ Base: GitHub `JoseACorrales9/SFWE403Group8`, main commit `553aa7aa434f3fc9174eaa
 
 Previously met requirements (9.1.1–9.1.3, 9.1.6, 9.1.8, 9.1.13, 9.2.1, 9.2.4–9.2.6, 9.2.8, 9.3.1–9.3.2, 9.4.2, 9.5.1, 9.7.5–9.7.8) remain covered by the existing suite with permission expectations updated where the source review identified a mismatch. Existing ownership, confidential letters, reviewer assignment and invitation credential restrictions remain enforced.
 
-## Section 8 disposition still required
+## Section 8 scholarship implementation status
 
-Section 8 contains scholarship, donor/sponsor, award matching and fund disbursement requirements that conflict with the detailed graduate-admissions specification. This delivery implements the graduate-admissions lifecycle in section 9 and documents the conflict; it does not invent an instructor approval or label unrelated scholarship functionality complete.
+| Requirement(s) | Delivered implementation | Evidence / remaining acceptance |
+|---|---|---|
+| 8.1.1 | College of Engineering (`ADMIN`/`ADVISOR`) creates scholarships and customizes online scholarship application forms (`custom_instructions`, `required_documents`, typed/conditional `question_definitions`); applicants complete and submit online drafts. | `ScholarshipTests`, `ScholarshipService`, `ScholarshipController`, `admissions.js`. |
+| 8.1.1.1 | Scholarships store `award_year`, `max_awards`, `awarded_count`, `deadline`, and `status` (`OPEN`/`CLOSED`/`ARCHIVED`); `/api/scholarships/years` aggregates annual totals and `AWARDED` decisions enforce slot capacity atomically. | `ScholarshipTests` (`GET /api/scholarships/years`, `PUT /api/scholarships/{id}`, award capacity enforcement). |
+| 8.1.1.2 | Authenticated non-invitation users search scholarships via `GET /api/scholarships` (`q`, `award_year`, `college`, `frequency`, `status`, `min_amount`, `max_amount`, `open_only`, `mine`), rejecting unknown filter keys. | `ScholarshipTests` and Scholarships search UI in `admissions.js`. |
+| 8.3.1 | Approved `DONOR` and `SPONSOR` roles (alongside `ADMIN`/`ADVISOR`) create and maintain their own scholarships with name, description/requirements, recipient selection requirements, point of contact and contact info, amount, disbursement requirements, frequency (`ONE_TIME`/`SEMESTER`/`ANNUAL`/`MULTI_YEAR`), and comments. | `ScholarshipTests` (creation, validation, creator ownership, privacy isolation from applicant PII). |
 
-The team/instructor must disposition literal scholarship forms/annual awards, donor-created awards and sponsor communications, automatic scholarship eligibility/matching/final award selection and disbursement reports. Section 8's student-ID/major/minor/financial/achievement fields and general eligibility/exclusion rules also need an agreed contract if they are intended beyond section 9. Existing program-specific supplemental fields can capture such answers but do not constitute an award management engine. Reviewer clarification remains advisor-mediated via private staff communication; no direct reviewer email channel to applicants was introduced. Reviewer recommendation is the rating, with DO_NOT_RECOMMEND mapped to the PDF's Deny; no unrequested numeric rubric was invented. Live university/financial integrations remain explicitly deferred; simulated Registrar notification is implemented.
+## Remaining Section 8 disposition
+
+While `8.1.1`–`8.1.1.2` and `8.3.1` are implemented alongside the graduate-admissions lifecycle in section 9, other section 8 clauses — sponsor communications (`8.4.2`), automatic eligibility matching/final award panel selection (`8.5.3`, `8.5.6`), fund disbursement reports (`8.6.1`), and financial aid integration (`8.6.2`) — remain outside the current implementation and require stakeholder disposition. Reviewer clarification remains advisor-mediated via private staff communication; no direct reviewer email channel to applicants was introduced. Reviewer recommendation is the rating, with DO_NOT_RECOMMEND mapped to the PDF's Deny; no unrequested numeric rubric was invented. Live university/financial integrations remain explicitly deferred; simulated Registrar notification is implemented.
 
 ## Deployment / acceptance boundary
 

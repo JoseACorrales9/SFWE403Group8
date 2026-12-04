@@ -3,6 +3,7 @@ const originalNavigation=navigation;
 navigation=function(){
  originalNavigation();if(!me)return;
  if(['IT','REFERENCE'].includes(me.role)&&!me.invitation_account)button('Programs',catalog,nav,true);
+ if(!me.invitation_account)button('Scholarships',scholarshipsView,nav,true);
  if(['ADMIN','ADVISOR'].includes(me.role)){if(me.role==='ADVISOR')button('Reports',reports,nav,true);button('Analytics',analyticsView,nav,true);}
  if(me.role==='IT')button('Users',users,nav,true);
  button('Help and support',helpView,nav,true);
@@ -99,5 +100,245 @@ async function helpView(){
 }
 async function followApplicationLink(){if(!me)return;const match=globalThis.location.hash.match(/^#application-(\d+)$/);if(match)await viewApplication(Number(match[1]));else if(globalThis.location.hash==='#applications')await applications();}
 globalThis.addEventListener('hashchange',()=>followApplicationLink().catch(e=>say(e.message,'error')));
-const originalHome=home;home=async function(){await originalHome();await followApplicationLink();};
+const originalHome=home;home=async function(){if(me&&['SPONSOR','DONOR'].includes(me.role)){await scholarshipsView();await followApplicationLink();return;}await originalHome();await followApplicationLink();};
 if(me)navigation();
+
+async function scholarshipsView(initial={}){
+ heading('Engineering scholarships','Search available scholarships, manage annual award offerings, and customize online application forms.');
+ const actions=document.createElement('div');actions.className='actions';view.append(actions);
+ if(['ADMIN','ADVISOR','SPONSOR','DONOR'].includes(me.role)){
+  button('Create scholarship',()=>editScholarship({}),actions);
+  button('Manage by award year',scholarshipYearsView,actions,true);
+ }
+ if(['STUDENT','APPLICANT'].includes(me.role)){
+  button('My scholarship applications',myScholarshipApplicationsView,actions,true);
+ }
+ const f=form(
+  '<div class="fields">'
+  +field('q','Search keyword',initial.q||'')
+  +field('award_year','Award year',initial.award_year||'','number')
+  +field('college','College',initial.college||'')
+  +filterSelect('frequency','Offering frequency',['ONE_TIME','SEMESTER','ANNUAL','MULTI_YEAR'])
+  +filterSelect('status','Status',['OPEN','CLOSED','ARCHIVED'])
+  +field('min_amount','Minimum amount (USD)',initial.min_amount||'','number')
+  +field('max_amount','Maximum amount (USD)',initial.max_amount||'','number')
+  +filterSelectPairs('open_only','Availability',[['true','Open & accepting applications']])
+  +'</div>',
+  'Search scholarships',
+  async d=>{await renderResults(d);}
+ );
+ const results=document.createElement('div');results.className='grid';view.append(results);
+ async function renderResults(filters={}){
+  const params=new URLSearchParams(Object.entries(filters).filter(([,v])=>String(v||'').trim()!=='')).toString();
+  const list=await api('/api/scholarships'+(params?'?'+params:''));
+  results.replaceChildren();
+  if(!list.length){results.insertAdjacentHTML('beforeend','<p>No scholarships match your search criteria.</p>');return;}
+  for(const s of list){
+   const c=document.createElement('article');c.className='card';
+   c.innerHTML=`<span class="tag">${esc(s.award_year)}</span><span class="tag">${esc(s.status)}</span><span class="tag">${esc(s.frequency)}</span><h2>${esc(s.name)}</h2><p>${esc(s.description)}</p><p><strong>${esc(s.college)}</strong> · <strong>Amount:</strong> $${esc(s.amount)}</p><p><strong>Awards:</strong> ${esc(s.awarded_count)} / ${esc(s.max_awards)} awarded (${esc(s.remaining_awards)} remaining)</p><p><strong>Deadline:</strong> ${esc(calendarDate(s.deadline))} · <strong>Contact:</strong> ${esc(s.contact_name)}</p>`;
+   results.append(c);
+   button('View details',()=>scholarshipDetails(s.id),c,true);
+   if(['STUDENT','APPLICANT'].includes(me.role)&&s.status==='OPEN'&&s.remaining_awards>0)button('Apply online',()=>startScholarshipApplication(s.id),c);
+   if(s.can_edit)button('Edit scholarship',()=>editScholarship(s),c,true);
+   if(s.can_customize_form)button('Customize application form',()=>scholarshipFormEditor(s.id),c,true);
+   if(['ADMIN','ADVISOR'].includes(me.role))button('Review applications',()=>scholarshipApplicationsView(s.id),c,true);
+  }
+ }
+ await renderResults(initial);
+}
+
+async function scholarshipDetails(id){
+ const s=await api(`/api/scholarships/${id}`);
+ heading(s.name,`${s.college} · Award year ${s.award_year} · ${s.status}`);
+ const card=document.createElement('section');card.className='card';
+ card.innerHTML=`<p><strong>Description / requirements:</strong> ${esc(s.description)}</p><p><strong>Recipient selection requirements:</strong> ${esc(s.selection_requirements)}</p><p><strong>Amount:</strong> $${esc(s.amount)} · <strong>Frequency:</strong> ${esc(s.frequency)}</p><p><strong>Annual awards:</strong> ${esc(s.awarded_count)} / ${esc(s.max_awards)} awarded (${esc(s.remaining_awards)} remaining)</p><p><strong>Disbursement requirements:</strong> ${esc(s.disbursement_requirements)}</p><p><strong>Point of contact:</strong> ${esc(s.contact_name)} (${esc(s.contact_info)})</p><p><strong>Deadline:</strong> ${esc(calendarDate(s.deadline))}</p><p><strong>Donor / sponsor comments:</strong> ${esc(s.comments||'None')}</p><p><strong>Application form instructions:</strong> ${esc(s.custom_instructions||'Standard Engineering scholarship form')}</p><p><strong>Required document details:</strong> ${esc((s.required_documents||[]).join(', ')||'None')}</p><p><strong>Customized form questions:</strong> ${esc((s.question_definitions||[]).map(q=>q.label).join('; ')||'None')}</p>`;
+ view.append(card);
+ if(['STUDENT','APPLICANT'].includes(me.role)&&s.status==='OPEN'&&s.remaining_awards>0)button('Apply online',()=>startScholarshipApplication(s.id));
+ if(s.can_edit)button('Edit scholarship',()=>editScholarship(s),view,true);
+ if(s.can_customize_form)button('Customize application form',()=>scholarshipFormEditor(s.id),view,true);
+ if(['ADMIN','ADVISOR'].includes(me.role))button('Review applications',()=>scholarshipApplicationsView(s.id),view,true);
+ button('Back to scholarships',()=>scholarshipsView(),view,true);
+}
+
+function editScholarship(s){
+ const editing=Boolean(s.id);
+ heading(editing?'Edit scholarship':'Create scholarship',editing?'Update scholarship information and annual award capacity.':'Enter scholarship sponsor, amount, disbursement, and selection details.');
+ const html='<fieldset class="form-group"><legend>Scholarship offering</legend><div class="fields">'
+  +field('name','Scholarship name',s.name,'text',true)
+  +field('college','College',s.college||'Engineering','text',true)
+  +field('award_year','Award year',s.award_year||new Date().getFullYear(),'number',true)
+  +field('max_awards','Maximum awards for year',s.max_awards||1,'number',true)
+  +field('deadline','Application deadline',s.deadline,'date',true)
+  +select('status','Offering status',['OPEN','CLOSED','ARCHIVED'],s.status||'OPEN')
+  +'<label>Scholarship amount (USD) <span class="required-marker" aria-hidden="true">*</span><input name="amount" type="number" min="0" step="0.01" max="99999999.99" value="'+esc(s.amount??'')+'" required aria-required="true"></label>'
+  +select('frequency','Frequency of offering',['ONE_TIME','SEMESTER','ANNUAL','MULTI_YEAR'],s.frequency||'ANNUAL')
+  +field('contact_name','Point of contact',s.contact_name,'text',true)
+  +field('contact_info','Contact information (email / phone / office)',s.contact_info,'text',true)
+  +'</div></fieldset>'
+  +'<fieldset class="form-group"><legend>Requirements and sponsor details</legend>'
+  +'<label>Scholarship description / requirements <span class="required-marker" aria-hidden="true">*</span><textarea name="description" maxlength="4000" required>'+esc(s.description)+'</textarea></label>'
+  +'<label>Recipient selection requirements <span class="required-marker" aria-hidden="true">*</span><textarea name="selection_requirements" maxlength="4000" required>'+esc(s.selection_requirements)+'</textarea></label>'
+  +'<label>Disbursement requirements <span class="required-marker" aria-hidden="true">*</span><textarea name="disbursement_requirements" maxlength="4000" required>'+esc(s.disbursement_requirements)+'</textarea></label>'
+  +area('comments','Other information and sponsor comments (optional)',s.comments)+'</fieldset>';
+ form(html,editing?'Save scholarship':'Create scholarship',async d=>{
+  const saved=await api(editing?`/api/scholarships/${s.id}`:'/api/scholarships',d,editing?'PUT':'POST');
+  await scholarshipDetails(saved.id);say(editing?'Scholarship updated.':'Scholarship created.');
+ });
+ button('Cancel',()=>scholarshipsView(),view,true);
+}
+
+async function scholarshipYearsView(){
+ const rows=await api('/api/scholarships/years');
+ heading('Annual scholarship management','Manage scholarships and award capacities by award year.');
+ dataTable(rows);
+ for(const row of rows){
+  button(`Manage ${row.award_year} scholarships (${row.total_scholarships})`,()=>scholarshipsView({award_year:String(row.award_year)}),view,true);
+ }
+ button('Back to scholarships',()=>scholarshipsView(),view,true);
+}
+
+async function scholarshipFormEditor(id){
+ const data=await api(`/api/scholarships/${id}/form`);
+ heading('Customize scholarship application form',`${data.name} (${data.college} · ${data.award_year})`);
+ const f=document.createElement('form');view.append(f);
+ f.innerHTML=area('custom_instructions','Online form instructions',data.custom_instructions)
+  +'<fieldset><legend>Required document details</legend>'
+  +['TRANSCRIPT','RESUME','ESSAY','ENGLISH_TEST'].map(type=>`<label><input type="checkbox" name="document" value="${type}" ${(data.required_documents||[]).includes(type)?'checked':''}>${type}</label>`).join('')
+  +'</fieldset>';
+ const section=document.createElement('fieldset');section.innerHTML='<legend>Custom scholarship form questions</legend>';f.append(section);
+ const rows=document.createElement('div');section.append(rows);
+ function add(q={}){
+  const row=document.createElement('fieldset');
+  row.innerHTML=field('id','Stable question ID',q.id)+field('label','Question label',q.label)
+   +select('type','Answer type',['TEXT','NUMBER','BOOLEAN','CHOICE'],q.type||'TEXT')
+   +yesNo('required','Required?',q.required??false)
+   +area('options','Choice options (one per line)',q.options?.join('\n'))
+   +field('min','Numeric minimum (optional)',q.min,'number')
+   +field('max','Numeric maximum (optional)',q.max,'number')
+   +field('max_length','Text character limit (optional)',q.max_length,'number')
+   +select('condition','Show when (optional)',['','requires_funding'],q.when?.field)
+   +yesNo('equals','Condition value',q.when?.equals??true);
+  rows.append(row);button('Remove question',()=>row.remove(),row,true);
+ }
+ (data.question_definitions||[]).forEach(add);
+ button('Add question',()=>add(),section,true);
+ const submit=document.createElement('button');submit.textContent='Save form configuration';f.append(submit);
+ f.onsubmit=async e=>{
+  e.preventDefault();submit.disabled=true;
+  try{
+   const definitions=Array.from(rows.children).map(row=>{
+    const get=name=>row.querySelector(`[name="${name}"]`).value;
+    const q={id:get('id'),label:get('label'),type:get('type'),required:get('required')==='true'};
+    if(q.type==='CHOICE')q.options=get('options').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    for(const key of q.type==='NUMBER'?['min','max']:q.type==='TEXT'?['max_length']:[])if(get(key)!=='')q[key]=Number(get(key));
+    if(get('condition'))q.when={field:get('condition'),equals:get('equals')==='true'};
+    return q;
+   });
+   await api(`/api/scholarships/${id}/form`,{
+    custom_instructions:f.elements.namedItem('custom_instructions').value,
+    required_documents:Array.from(f.querySelectorAll('[name=document]:checked')).map(el=>el.value),
+    question_definitions:definitions
+   },'PUT');
+   say('Scholarship form saved.');
+  }catch(err){say(err.message,'error');}
+  finally{submit.disabled=false;}
+ };
+ button('Back to scholarship',()=>scholarshipDetails(id),view,true);
+}
+
+async function startScholarshipApplication(scholarshipId){
+ const draft=await api(`/api/scholarships/${scholarshipId}/apply`,{},'POST');
+ await editScholarshipApplication(draft.id);
+ say(draft.existing?'Loaded your existing scholarship application draft.':'Scholarship application draft started.');
+}
+
+async function editScholarshipApplication(appId){
+ const app=await api(`/api/scholarship-applications/${appId}`);
+ const d=JSON.parse(app.details||'{}');
+ heading(app.scholarship_name,`${app.college} · Award year ${app.award_year} · Status: ${app.status}`);
+ if(app.custom_instructions){const note=document.createElement('div');note.className='panel-note';note.textContent=app.custom_instructions;view.append(note);}
+ const f=document.createElement('form');f.noValidate=true;view.append(f);
+ f.innerHTML='<fieldset><legend>Applicant details</legend><div class="fields">'
+  +field('full_name','Full name',d.full_name||`${me.first_name||''} ${me.last_name||''}`.trim())
+  +field('email','Email',d.email||me.email,'email')
+  +field('major','Engineering major / program',d.major)
+  +field('gpa','Current GPA',d.gpa,'number')
+  +yesNo('requires_funding','Financial need / requires funding',d.requires_funding)
+  +'</div>'+area('statement','Scholarship personal statement',d.statement)+'</fieldset>';
+ const docs=app.required_documents||[];
+ if(docs.length){
+  const docSet=document.createElement('fieldset');docSet.innerHTML='<legend>Required document details</legend>';f.append(docSet);
+  for(const type of docs){docSet.insertAdjacentHTML('beforeend',field('doc_'+type,`${type} reference / summary`,d.documents?.[type]||''));}
+ }
+ const qSection=document.createElement('fieldset');qSection.innerHTML='<legend>Customized scholarship questions</legend>';f.append(qSection);
+ const controls=[];
+ for(const q of app.question_definitions||[]){
+  const box=document.createElement('div'),name='answer_'+q.id,val=d.answers?.[q.id];
+  box.innerHTML=q.type==='CHOICE'?select(name,q.label,['',...q.options],val):q.type==='BOOLEAN'?yesNo(name,q.label,val):q.type==='TEXT'?area(name,q.label,val):field(name,q.label,val,'number');
+  const control=box.querySelector('input,select,textarea');
+  if(q.type==='NUMBER'){control.step='any';if(q.min!==undefined)control.min=q.min;if(q.max!==undefined)control.max=q.max;}
+  if(q.max_length)control.maxLength=q.max_length;
+  qSection.append(box);controls.push({q,box,control});
+ }
+ if(!controls.length)qSection.append(document.createTextNode('No additional custom questions configured.'));
+ function syncConditions(){for(const {q,box,control} of controls){box.hidden=Boolean(q.when)&&inputValue(f.elements.namedItem(q.when.field)?.value)!==q.when.equals;control.disabled=box.hidden;}}
+ f.addEventListener('change',syncConditions);syncConditions();
+ const errors=document.createElement('div');errors.setAttribute('role','alert');f.append(errors);
+ function values(){
+  const res={...d};
+  for(const key of ['full_name','email','major','gpa','statement','requires_funding'])res[key]=inputValue(f.elements.namedItem(key)?.value);
+  if(res.gpa==='')delete res.gpa;
+  res.documents={...(d.documents||{})};
+  for(const type of docs){res.documents[type]=f.elements.namedItem('doc_'+type)?.value||'';}
+  res.answers={...(d.answers||{})};
+  for(const {q,control} of controls){if(control.disabled)continue;res.answers[q.id]=q.type==='NUMBER'&&control.value!==''?Number(control.value):q.type==='BOOLEAN'?inputValue(control.value):control.value;}
+  return res;
+ }
+ async function persist(submit){
+  errors.replaceChildren();
+  try{
+   await api(`/api/scholarship-applications/${appId}`+(submit?'/submit':''),values(),'POST');
+   if(submit){await myScholarshipApplicationsView();say('Scholarship application submitted.');}
+   else say('Scholarship draft saved.');
+  }catch(err){
+   const ul=document.createElement('ul');
+   for(const msg of err.errors||[err.message]){const li=document.createElement('li');li.textContent=msg;ul.append(li);}
+   errors.append(ul);say(err.message,'error');
+  }
+ }
+ if(!['AWARDED','NOT_SELECTED'].includes(app.status)){
+  const save=document.createElement('button');save.type='submit';save.textContent='Save draft';f.append(save);
+  f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{await persist(false);}finally{save.disabled=false;}};
+  if(app.status==='IN_PROCESS'&&['STUDENT','APPLICANT'].includes(me.role))button('Submit scholarship application',()=>persist(true),f);
+ }
+ button('Back to scholarships',()=>scholarshipsView(),view,true);
+}
+
+async function myScholarshipApplicationsView(){
+ const rows=await api('/api/scholarships/my-applications');
+ heading('My scholarship applications','Review drafts, submitted scholarship forms, and award decisions.');
+ if(!rows.length)view.insertAdjacentHTML('beforeend','<p>No scholarship applications started yet.</p>');
+ for(const r of rows){
+  const c=document.createElement('article');c.className='card';
+  c.innerHTML=`<span class="tag">${esc(r.status)}</span><span class="tag">${esc(r.award_year)}</span><h2>${esc(r.scholarship_name)}</h2><p><strong>${esc(r.college)}</strong> · $${esc(r.amount)} · Deadline: ${esc(calendarDate(r.deadline))}</p>`;
+  view.append(c);
+  button(r.status==='IN_PROCESS'?'Edit / submit application':'View application',()=>editScholarshipApplication(r.id),c);
+ }
+ button('Browse scholarships',()=>scholarshipsView(),view,true);
+}
+
+async function scholarshipApplicationsView(scholarshipId){
+ const [s,list]=await Promise.all([api(`/api/scholarships/${scholarshipId}`),api(`/api/scholarships/${scholarshipId}/applications`)]);
+ heading(`Scholarship applications · ${s.name}`,`${s.award_year} · ${s.awarded_count} / ${s.max_awards} awarded`);
+ if(!list.length)view.insertAdjacentHTML('beforeend','<p>No scholarship applications submitted yet.</p>');
+ for(const a of list){
+  const d=JSON.parse(a.details||'{}');
+  const c=document.createElement('article');c.className='card';
+  c.innerHTML=`<span class="tag">${esc(a.status)}</span><h2>${esc(d.full_name||a.username)}</h2><p><strong>Email:</strong> ${esc(d.email||a.account_email)} · <strong>Major:</strong> ${esc(d.major||'N/A')} · <strong>GPA:</strong> ${esc(d.gpa??'N/A')}</p><p>${esc(d.statement||'')}</p>`;
+  view.append(c);
+  if(a.status!=='IN_PROCESS'){
+   form(select('decision','Scholarship decision',['AWARDED','NOT_SELECTED'],a.status==='AWARDED'?'AWARDED':'NOT_SELECTED'),'Record decision',async data=>{await api(`/api/scholarship-applications/${a.id}/decision`,data,'POST');await scholarshipApplicationsView(scholarshipId);say('Scholarship decision recorded.');},c);
+  }
+ }
+ button('Back to scholarship',()=>scholarshipDetails(scholarshipId),view,true);
+}

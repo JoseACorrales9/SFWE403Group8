@@ -47,13 +47,17 @@ public class ProgramRequirementsService {
         BigDecimal nonresident = money(current.get("tuition_nonresident"));
         Object other = current.get("other_requirements");
         if (!(other instanceof String text) || text.length() > 4000) throw bad("Other requirements must be text of at most 4000 characters.");
-        validateQuestions(current.get("question_definitions"));
+        validateQuestionDefinitions(current.get("question_definitions"), Set.of("international", "has_sponsor", "has_ta_ra", "requires_funding"));
         Object documents = current.get("required_documents");
-        if (!(documents instanceof List<?> list) || list.size() > 4 || list.stream().anyMatch(v -> !(v instanceof String)) || !DOCUMENT_TYPES.containsAll(list) || new HashSet<>(list).size() != list.size())
-            throw bad("Choose distinct supported document types.");
+        validateRequiredDocuments(documents);
         db.update("UPDATE programs SET tuition_resident=?,tuition_nonresident=?,other_requirements=?,question_definitions=?,required_documents=? WHERE id=?",
             resident, nonresident, other, encode(current.get("question_definitions"), 16000), encode(documents, 1000), id);
         return read(id);
+    }
+
+    public void validateRequiredDocuments(Object documents) {
+        if (!(documents instanceof List<?> list) || list.size() > 4 || list.stream().anyMatch(v -> !(v instanceof String)) || !DOCUMENT_TYPES.containsAll(list) || new HashSet<>(list).size() != list.size())
+            throw bad("Choose distinct supported document types.");
     }
 
     private BigDecimal money(Object value) {
@@ -69,7 +73,7 @@ public class ProgramRequirementsService {
         return json.convertValue(read(id).get("question_definitions"), new TypeReference<List<Map<String, Object>>>() {});
     }
 
-    private void validateQuestions(Object value) {
+    public void validateQuestionDefinitions(Object value, Set<String> conditionFields) {
         if (!(value instanceof List<?> list) || list.size() > 30) throw bad("Provide at most 30 question definitions.");
         Set<String> ids = new HashSet<>();
         for (Object item : list) {
@@ -86,7 +90,7 @@ public class ProgramRequirementsService {
             if (q.containsKey("min") && q.containsKey("max") && decimal(q.get("min")).compareTo(decimal(q.get("max"))) > 0) throw bad("Question minimum exceeds maximum.");
             if (q.containsKey("max_length") && (!"TEXT".equals(q.get("type")) || !(q.get("max_length") instanceof Integer n) || n < 1 || n > 4000)) throw bad("Text length must be 1–4000.");
             if (q.containsKey("when")) {
-                if (!(q.get("when") instanceof Map<?, ?> when) || !when.keySet().equals(Set.of("field", "equals")) || !(when.get("field") instanceof String field) || !Set.of("international", "has_sponsor", "has_ta_ra", "requires_funding").contains(field) || !(when.get("equals") instanceof Boolean)) throw bad("Conditions require a supported boolean application field and equals value.");
+                if (!(q.get("when") instanceof Map<?, ?> when) || !when.keySet().equals(Set.of("field", "equals")) || !(when.get("field") instanceof String field) || !conditionFields.contains(field) || !(when.get("equals") instanceof Boolean)) throw bad("Conditions require a supported boolean application field and equals value.");
             }
         }
     }

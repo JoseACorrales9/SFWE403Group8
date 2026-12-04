@@ -143,10 +143,12 @@ public class ApplicationValidationService {
         }
     }
     private void questions(long programId, Map<String, Object> fields, List<FieldError> errors) {
+        validateQuestionAnswers(requirements.questions(programId), fields, errors);
+    }
+    public void validateQuestionAnswers(List<Map<String, Object>> questions, Map<String, Object> fields, List<FieldError> errors) {
         Object supplied = fields.get("answers");
         Map<?, ?> answers = supplied instanceof Map<?, ?> map ? map : Map.of();
         if (supplied != null && !(supplied instanceof Map<?, ?>)) error(errors, "answers", "Provide an object keyed by question ID.");
-        var questions = requirements.questions(programId);
         Set<String> ids = new HashSet<>();
         for (var q : questions) {
             String id = q.get("id").toString(), path = "answers." + id; ids.add(id);
@@ -169,10 +171,10 @@ public class ApplicationValidationService {
                 default -> throw new IllegalStateException("Unsupported stored question type.");
             }
         }
-        for (Object key : answers.keySet()) if (!ids.contains(key)) error(errors, "answers." + key, "Unknown program question.");
+        for (Object key : answers.keySet()) if (!ids.contains(key)) error(errors, "answers." + key, "Unknown question.");
     }
-    private static String text(Object value) { return value instanceof String s ? s.trim() : ""; }
-    private static void requireText(Map<?, ?> fields, String key, String path, List<FieldError> errors) {
+    static String text(Object value) { return value instanceof String s ? s.trim() : ""; }
+    static void requireText(Map<?, ?> fields, String key, String path, List<FieldError> errors) {
         if (text(fields.get(key)).isBlank()) error(errors, path, key.replace('_', ' ') + " is required.");
     }
     static Boolean bool(Object value) {

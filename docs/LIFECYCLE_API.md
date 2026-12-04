@@ -30,6 +30,19 @@ All routes below require an active approved account. All writes also require the
 | GET `/api/help` | Authenticated | Applicant/staff/privacy/support help. |
 | GET/POST `/api/support/tickets` | Authenticated | User sees own tickets; IT/admin see all. POST `body`. |
 | POST `/api/support/tickets/{id}` | ADMIN / IT | `response`, marks resolved. |
+| GET `/api/scholarships` | Authenticated (excluding invitation-only letter logins) | Search scholarships (`q`, `award_year`, `college`, `frequency`, `status`, `min_amount`, `max_amount`, `open_only`, `mine`). Rejects unknown filter keys. |
+| GET `/api/scholarships/years` | ADMIN / ADVISOR / SPONSOR / DONOR | Annual scholarship summary grouped by `award_year` (`total_scholarships`, `open_scholarships`, `closed_scholarships`, `archived_scholarships`, `total_award_slots`, `awarded_slots`, `remaining_slots`, `total_funding`). |
+| GET `/api/scholarships/{id}` | Authenticated (excluding invitation-only letter logins) | Full scholarship offering, annual capacity, custom form fields, and `can_edit` / `can_customize_form` flags. |
+| POST `/api/scholarships` | ADMIN / ADVISOR / SPONSOR / DONOR | Creates a scholarship with name, description, selection requirements, contact name/info, amount, disbursement requirements, frequency (`ONE_TIME`, `SEMESTER`, `ANNUAL`, `MULTI_YEAR`), comments, `award_year`, `max_awards`, `deadline`, `college` (default `Engineering`), and `status` (`OPEN`, `CLOSED`, `ARCHIVED`). |
+| PUT `/api/scholarships/{id}` | ADMIN / ADVISOR / creator SPONSOR or DONOR | Updates scholarship details and annual capacity (`max_awards` cannot drop below `awarded_count`). |
+| GET `/api/scholarships/{id}/form` | Authenticated (excluding invitation-only letter logins) | Reads customized online scholarship form (`custom_instructions`, `required_documents`, `question_definitions`). |
+| PUT `/api/scholarships/{id}/form` | ADMIN / ADVISOR | College of Engineering customization of `custom_instructions`, `required_documents`, and typed/conditional `question_definitions`. |
+| POST `/api/scholarships/{id}/apply` | STUDENT / APPLICANT | Creates or returns an existing `IN_PROCESS` scholarship application draft when `OPEN`, before deadline, and with remaining awards. |
+| GET `/api/scholarships/my-applications` | STUDENT / APPLICANT | Lists the current applicant's scholarship applications. |
+| GET `/api/scholarships/{id}/applications` | ADMIN / ADVISOR | Lists submitted/draft scholarship applications for review (never exposed to donors/sponsors). |
+| GET/POST `/api/scholarship-applications/{appId}` | Owner / ADMIN / ADVISOR | Reads or saves draft fields (`full_name`, `email`, `major`, `gpa`, `requires_funding`, `statement`, `documents`, `answers`) before an award decision. |
+| POST `/api/scholarship-applications/{appId}/submit` | Owner (STUDENT / APPLICANT) | Validates required core fields, customized `question_definitions`, and required document details, then atomically transitions `IN_PROCESS` → `SUBMITTED`. |
+| POST `/api/scholarship-applications/{appId}/decision` | ADMIN / ADVISOR | Records `AWARDED` or `NOT_SELECTED` on a submitted application, atomically enforcing and updating `scholarships.awarded_count <= max_awards`. |
 
 ## Reports and filters
 

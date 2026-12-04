@@ -34,7 +34,7 @@ public class ApiController {
   var actor=user(p);access.requireRole(actor,"ADMIN","IT");
   var target=db.queryForMap("SELECT * FROM accounts WHERE id=? FOR UPDATE",id);
   if("IT".equals(actor.get("role")) && (!Objects.equals(target.get("role"),m.get("role")) || List.of("ADMIN","IT").contains(target.get("role"))))throw new ResponseStatusException(HttpStatus.FORBIDDEN,"IT can manage nonprivileged accounts; only administrators change user types or privileged accounts.");
-  String role=required(m,"role",30);if(!List.of("STUDENT","APPLICANT","ADMIN","ADVISOR","REVIEWER","IT","REFERENCE").contains(role))throw bad("Invalid role.");
+  String role=required(m,"role",30);if(!List.of("STUDENT","APPLICANT","ADMIN","ADVISOR","REVIEWER","IT","REFERENCE","SPONSOR","DONOR").contains(role))throw bad("Invalid role.");
   if(!"true".equals(m.get("approved"))&&!"false".equals(m.get("approved")))throw bad("Choose true or false for approved.");
   boolean approved="true".equals(m.get("approved"));
   if(actor.get("id").equals(id)&&(!approved||!role.equals("ADMIN")))throw bad("You cannot disable or demote your own administrator account.");
